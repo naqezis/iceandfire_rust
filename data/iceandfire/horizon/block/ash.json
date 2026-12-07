@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:sand",
+  "properties": {
+    "hardness": 0.5,
+    "explosion_resistance": 0.0,
+    "sounds": "minecraft:sand",
+    "map_color": 2,
+    "requires_tool": false
+  }
+}

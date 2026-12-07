@@ -1,0 +1,15 @@
+{
+  "template": "minecraft:parrot",
+  "attributes": {
+    "minecraft:max_health": 10.0,
+    "minecraft:movement_speed": 0.0,
+    "minecraft:flying_speed": 0.0
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "none",
+    "death": "none",
+    "step": "none"
+  },
+  "shadow_radius": 0.0
+}

@@ -1,0 +1,15 @@
+{
+  "template": "minecraft:wolf",
+  "attributes": {
+    "minecraft:max_health": 10.0,
+    "minecraft:movement_speed": 0.25,
+    "minecraft:follow_range": 16.0,
+    "minecraft:scale": 0.941176
+  },
+  "sounds": {
+    "ambient": "iceandfire:pixie_idle",
+    "hurt": "iceandfire:pixie_hurt",
+    "death": "iceandfire:pixie_die"
+  },
+  "shadow_radius": 0.2125
+}

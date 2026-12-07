@@ -1,0 +1,5 @@
+{
+  "template": "minecraft:snowball",
+  "item": "iceandfire:ghost_sword",
+  "damage": 0.0
+}

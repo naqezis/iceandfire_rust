@@ -1,0 +1,46 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "name": "sapphire_ore",
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "iceandfire:sapphire_ore",
+              "condition": {
+                "predicate": {
+                  "components": {
+                    "minecraft:enchantments": {
+                      "levels": {
+                        "minecraft:silk_touch": 1
+                      }
+                    }
+                  }
+                },
+                "type": "minecraft:match_tool"
+              }
+            },
+            {
+              "type": "minecraft:item",
+              "name": "iceandfire:sapphire_gem",
+              "modifier": [
+                {
+                  "formula": "minecraft:ore_drops",
+                  "enchantment": "minecraft:fortune",
+                  "type": "minecraft:apply_bonus"
+                },
+                {
+                  "type": "minecraft:explosion_decay"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

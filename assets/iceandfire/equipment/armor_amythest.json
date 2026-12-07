@@ -1,0 +1,19 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "iceandfire:armor_amythest"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "iceandfire:armor_amythest"
+      }
+    ],
+    "humanoid_baby": [
+      {
+        "texture": "iceandfire:armor_amythest"
+      }
+    ]
+  }
+}

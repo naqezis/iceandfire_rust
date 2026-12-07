@@ -1,0 +1,31 @@
+{
+  "template": "minecraft:iron_helmet",
+  "components": {
+    "minecraft:max_damage": 1760,
+    "minecraft:enchantable": {
+      "value": 30
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 7.0,
+        "id": "minecraft:armor.helmet",
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 6.0,
+        "id": "minecraft:armor.helmet",
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ],
+    "minecraft:equippable": {
+      "asset_id": "iceandfire:dragonsteel_ice",
+      "equip_sound": "minecraft:item.armor.equip_diamond",
+      "slot": "head"
+    },
+    "!minecraft:repairable": {}
+  }
+}

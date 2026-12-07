@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "D": "iceandfire:dread_shard",
+    "S": "#c:stones"
+  },
+  "pattern": [
+    "DDD",
+    "DSD",
+    "DDD"
+  ],
+  "result": {
+    "id": "iceandfire:dread_stone",
+    "count": 8
+  },
+  "show_notification": true
+}

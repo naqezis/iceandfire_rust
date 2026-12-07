@@ -1,0 +1,23 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 2.5,
+    "explosion_resistance": 2.5,
+    "sounds": "minecraft:glass",
+    "map_color": 5,
+    "requires_tool": true,
+    "occludes": false
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0625,
+        0.0,
+        0.0625,
+        0.9375,
+        0.5,
+        0.9375
+      ]
+    ]
+  }
+}

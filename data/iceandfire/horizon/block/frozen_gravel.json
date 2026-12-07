@@ -1,0 +1,22 @@
+{
+  "template": "minecraft:gravel",
+  "properties": {
+    "hardness": 0.6,
+    "explosion_resistance": 0.0,
+    "sounds": "minecraft:glass",
+    "map_color": 10,
+    "requires_tool": false,
+    "friction": 0.98,
+    "random_ticks": {
+      "property": "revert",
+      "values": [
+        "true"
+      ]
+    }
+  },
+  "state_properties": {
+    "revert": {
+      "type": "boolean"
+    }
+  }
+}

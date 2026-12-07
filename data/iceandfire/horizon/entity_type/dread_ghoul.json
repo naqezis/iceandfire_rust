@@ -1,0 +1,18 @@
+{
+  "template": "minecraft:zombie",
+  "attributes": {
+    "minecraft:max_health": 30.0,
+    "minecraft:movement_speed": 0.35,
+    "minecraft:attack_damage": 5.0,
+    "minecraft:follow_range": 128.0,
+    "minecraft:armor": 4.0,
+    "minecraft:spawn_reinforcements": 0.0
+  },
+  "sounds": {
+    "ambient": "iceandfire:dread_ghoul_idle",
+    "hurt": "minecraft:entity.zombie.hurt",
+    "death": "minecraft:entity.zombie.death",
+    "step": "minecraft:entity.zombie.step"
+  },
+  "shadow_radius": 0.5
+}

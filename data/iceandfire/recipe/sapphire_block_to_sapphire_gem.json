@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "iceandfire:sapphire_block"
+  ],
+  "result": {
+    "id": "iceandfire:sapphire_gem",
+    "count": 9
+  }
+}

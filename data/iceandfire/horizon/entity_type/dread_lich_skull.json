@@ -1,0 +1,5 @@
+{
+  "template": "minecraft:snowball",
+  "item": "iceandfire:lich_staff",
+  "damage": 0.0
+}

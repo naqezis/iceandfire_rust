@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:torch",
+  "properties": {
+    "hardness": 0.0,
+    "explosion_resistance": 0.0,
+    "sounds": "minecraft:oak_planks",
+    "map_color": 13,
+    "requires_tool": false,
+    "light": 0
+  }
+}

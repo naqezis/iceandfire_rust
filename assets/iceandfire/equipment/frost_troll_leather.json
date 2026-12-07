@@ -1,0 +1,19 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "iceandfire:frost_troll_leather"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "iceandfire:frost_troll_leather"
+      }
+    ],
+    "humanoid_baby": [
+      {
+        "texture": "iceandfire:frost_troll_leather"
+      }
+    ]
+  }
+}

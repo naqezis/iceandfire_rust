@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "iceandfire:dragon_bone_block"
+  ],
+  "result": {
+    "id": "iceandfire:dragonbone",
+    "count": 9
+  }
+}

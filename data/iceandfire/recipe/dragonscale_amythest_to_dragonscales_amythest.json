@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "iceandfire:dragonscale_amythest"
+  ],
+  "result": {
+    "id": "iceandfire:dragonscales_amythest",
+    "count": 9
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "type": "iceandfire:dragon_cave",
+  "biomes": "#iceandfire:has_structure/ice_dragon_cave",
+  "spawn_overrides": {},
+  "step": "underground_structures",
+  "dragon": "ice"
+}

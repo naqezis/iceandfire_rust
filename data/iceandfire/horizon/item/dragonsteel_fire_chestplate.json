@@ -1,0 +1,31 @@
+{
+  "template": "minecraft:iron_chestplate",
+  "components": {
+    "minecraft:max_damage": 2560,
+    "minecraft:enchantable": {
+      "value": 30
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 12.0,
+        "id": "minecraft:armor.chestplate",
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 6.0,
+        "id": "minecraft:armor.chestplate",
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ],
+    "minecraft:equippable": {
+      "asset_id": "iceandfire:dragonsteel_fire",
+      "equip_sound": "minecraft:item.armor.equip_diamond",
+      "slot": "chest"
+    },
+    "!minecraft:repairable": {}
+  }
+}

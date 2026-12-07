@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "iceandfire:block/myrmex_jungle_resin_all",
+    "down": "iceandfire:block/myrmex_jungle_resin_right",
+    "up": "iceandfire:block/myrmex_jungle_resin_right",
+    "north": "iceandfire:block/myrmex_jungle_resin_left",
+    "east": "iceandfire:block/myrmex_jungle_resin_blank",
+    "south": "iceandfire:block/myrmex_jungle_resin_right",
+    "west": "iceandfire:block/myrmex_jungle_resin_blank"
+  }
+}

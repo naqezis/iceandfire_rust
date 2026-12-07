@@ -1,0 +1,30 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 3.5,
+    "explosion_resistance": 3.5,
+    "sounds": "minecraft:stone",
+    "map_color": 11,
+    "requires_tool": false
+  },
+  "state_properties": {
+    "down": {
+      "type": "boolean"
+    },
+    "east": {
+      "type": "boolean"
+    },
+    "north": {
+      "type": "boolean"
+    },
+    "south": {
+      "type": "boolean"
+    },
+    "up": {
+      "type": "boolean"
+    },
+    "west": {
+      "type": "boolean"
+    }
+  }
+}

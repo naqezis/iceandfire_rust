@@ -1,0 +1,16 @@
+{
+  "textures": [
+    "iceandfire:hydra_poison"
+  ],
+  "horizon:behaviour": {
+    "velocity": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "size": [
+      0.1,
+      0.2
+    ]
+  }
+}

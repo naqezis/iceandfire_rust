@@ -1,0 +1,6 @@
+{
+  "type": "iceandfire:stymphalian_birds",
+  "biomes": "#iceandfire:has_structure/stymphalian_birds",
+  "spawn_overrides": {},
+  "step": "surface_structures"
+}

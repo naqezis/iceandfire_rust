@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "#iceandfire:charred_blocks",
+    "#iceandfire:frozen_blocks",
+    "#iceandfire:crackled_blocks"
+  ]
+}

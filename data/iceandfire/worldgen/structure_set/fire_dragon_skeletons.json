@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 30130101,
+    "separation": 0,
+    "spacing": 1
+  },
+  "structures": [
+    {
+      "structure": "iceandfire:fire_dragon_skeleton",
+      "weight": 1
+    }
+  ]
+}

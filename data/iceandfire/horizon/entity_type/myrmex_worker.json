@@ -1,0 +1,21 @@
+{
+  "template": "minecraft:wandering_trader",
+  "attributes": {
+    "minecraft:max_health": 20.0,
+    "minecraft:movement_speed": 0.3,
+    "minecraft:follow_range": 32.0,
+    "minecraft:armor": 4.0,
+    "minecraft:scale": 1.5
+  },
+  "sounds": {
+    "ambient": "iceandfire:myrmex_idle",
+    "hurt": "iceandfire:myrmex_hurt",
+    "death": "iceandfire:myrmex_die"
+  },
+  "shadow_radius": 0.3333,
+  "passenger_attachments": [
+    0.0,
+    0.166667,
+    0.7
+  ]
+}

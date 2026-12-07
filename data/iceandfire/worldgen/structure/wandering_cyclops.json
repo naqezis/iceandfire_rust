@@ -1,0 +1,6 @@
+{
+  "type": "iceandfire:wandering_cyclops",
+  "biomes": "#iceandfire:has_structure/wandering_cyclops",
+  "spawn_overrides": {},
+  "step": "surface_structures"
+}

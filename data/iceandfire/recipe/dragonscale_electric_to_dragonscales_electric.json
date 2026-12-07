@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "iceandfire:dragonscale_electric"
+  ],
+  "result": {
+    "id": "iceandfire:dragonscales_electric",
+    "count": 9
+  }
+}

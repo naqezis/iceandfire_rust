@@ -1,0 +1,5 @@
+{
+  "template": "minecraft:snowball",
+  "item": "iceandfire:fire_dragon_heart",
+  "damage": 0.0
+}

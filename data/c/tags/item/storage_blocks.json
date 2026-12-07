@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "#c:storage_blocks/scales/dragon/fire",
+    "#c:storage_blocks/scales/dragon/ice",
+    "#c:storage_blocks/scales/dragon/lightning",
+    "iceandfire:dragonsteel_fire_block",
+    "iceandfire:dragonsteel_ice_block",
+    "iceandfire:dragonsteel_lightning_block",
+    "iceandfire:sapphire_block",
+    "iceandfire:silver_block",
+    "iceandfire:raw_silver_block",
+    "iceandfire:dragon_bone_block"
+  ]
+}

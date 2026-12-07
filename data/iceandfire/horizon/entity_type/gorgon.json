@@ -1,0 +1,17 @@
+{
+  "template": "minecraft:zombie",
+  "attributes": {
+    "minecraft:max_health": 100.0,
+    "minecraft:movement_speed": 0.25,
+    "minecraft:attack_damage": 3.0,
+    "minecraft:armor": 1.0,
+    "minecraft:follow_range": 16.0,
+    "minecraft:spawn_reinforcements": 0.0
+  },
+  "sounds": {
+    "ambient": "iceandfire:gorgon_idle",
+    "hurt": "iceandfire:gorgon_hurt",
+    "death": "iceandfire:gorgon_die"
+  },
+  "shadow_radius": 0.4
+}

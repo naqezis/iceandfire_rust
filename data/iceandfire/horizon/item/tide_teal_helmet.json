@@ -1,0 +1,31 @@
+{
+  "template": "minecraft:iron_helmet",
+  "components": {
+    "minecraft:max_damage": 330,
+    "minecraft:enchantable": {
+      "value": 25
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 4.0,
+        "id": "minecraft:armor.helmet",
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 2.5,
+        "id": "minecraft:armor.helmet",
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ],
+    "minecraft:equippable": {
+      "asset_id": "iceandfire:tide_teal",
+      "equip_sound": "minecraft:item.armor.equip_gold",
+      "slot": "head"
+    },
+    "!minecraft:repairable": {}
+  }
+}

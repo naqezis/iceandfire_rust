@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:dead_bush",
+  "properties": {
+    "hardness": 0.0,
+    "explosion_resistance": 0.0,
+    "sounds": "minecraft:grass_block",
+    "map_color": 7,
+    "requires_tool": false
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "type": "iceandfire:death_worm",
+  "biomes": "#iceandfire:has_structure/death_worm",
+  "spawn_overrides": {},
+  "step": "surface_structures"
+}

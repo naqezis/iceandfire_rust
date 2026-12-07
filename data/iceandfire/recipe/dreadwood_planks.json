@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "iceandfire:dreadwood_log"
+  ],
+  "result": {
+    "id": "iceandfire:dreadwood_planks",
+    "count": 4
+  }
+}

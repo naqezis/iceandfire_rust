@@ -1,0 +1,25 @@
+id = "iceandfire_rust"
+name = "Ice and Fire"
+version = "2.1.13-horizon.2"
+description = "Ice and Fire 2.1.13 (Raptorfarian, Alexthe666) rewritten for Horizon: dragons, mythical creatures, their gear and their world."
+authors = ["Raptorfarian", "Alexthe666", "naqezis (Horizon port)"]
+# Ice and Fire's own licence (LICENSE) for the whole, and LGPL-3.0-or-later for the files from Ice and Fire
+# Community Edition (LICENSE-LGPL-3.0.txt): a modified version is conveyed under the same terms (NOTICE.md).
+license = "LicenseRef-IceAndFire-Custom-Library-License AND LGPL-3.0-or-later"
+license_url = "https://github.com/naqezis/iceandfire_rust/blob/main/NOTICE.md"
+credits = "Ice and Fire by Raptorfarian and Alexthe666; files from Ice and Fire Community Edition by IAFEnvoy, xiaowu and uoay"
+homepage = "https://github.com/naqezis/iceandfire_rust"
+issues = "https://github.com/naqezis/iceandfire_rust/issues"
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "both"
+# The registry's `iceandfire` id is another project's: this one is `iceandfire_rust` and owns the
+# `iceandfire` namespace, so every block, item and creature keeps its saved id.
+namespaces = ["iceandfire"]
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]
+
+[native]
+game = "26.3"
+horizon = "11cd4438f756aa5ed1fb90802dfde0cf7a9e38be"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"

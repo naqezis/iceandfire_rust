@@ -1,0 +1,17 @@
+{
+  "textures": [
+    "iceandfire:snowflake_0",
+    "iceandfire:snowflake_1"
+  ],
+  "horizon:behaviour": {
+    "velocity": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "size": [
+      0.1,
+      0.1
+    ]
+  }
+}

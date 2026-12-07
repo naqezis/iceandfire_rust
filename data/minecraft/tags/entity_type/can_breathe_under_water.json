@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "iceandfire:hippocampus",
+    "iceandfire:siren",
+    "iceandfire:sea_serpent",
+    "iceandfire:mob_skull",
+    "iceandfire:dragon_skull"
+  ]
+}

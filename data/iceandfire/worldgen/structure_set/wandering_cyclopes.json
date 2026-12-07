@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 12121212,
+    "separation": 8,
+    "spacing": 35
+  },
+  "structures": [
+    {
+      "structure": "iceandfire:wandering_cyclops",
+      "weight": 1
+    }
+  ]
+}

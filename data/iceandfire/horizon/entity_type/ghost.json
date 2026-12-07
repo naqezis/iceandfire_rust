@@ -1,0 +1,18 @@
+{
+  "template": "minecraft:zombie",
+  "attributes": {
+    "minecraft:max_health": 30.0,
+    "minecraft:movement_speed": 0.15,
+    "minecraft:attack_damage": 3.0,
+    "minecraft:follow_range": 64.0,
+    "minecraft:armor": 1.0,
+    "minecraft:scale": 0.974359,
+    "minecraft:spawn_reinforcements": 0.0
+  },
+  "sounds": {
+    "ambient": "iceandfire:ghost_idle",
+    "hurt": "iceandfire:ghost_hurt",
+    "death": "iceandfire:ghost_die"
+  },
+  "shadow_radius": 0.0
+}

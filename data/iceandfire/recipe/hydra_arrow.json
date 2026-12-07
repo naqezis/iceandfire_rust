@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "X",
+    "#",
+    "Y"
+  ],
+  "key": {
+    "#": "#c:rods/wooden",
+    "X": "iceandfire:hydra_fang",
+    "Y": "minecraft:lily_pad"
+  },
+  "result": {
+    "id": "iceandfire:hydra_arrow",
+    "count": 4
+  }
+}

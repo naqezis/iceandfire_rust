@@ -1,0 +1,14 @@
+{
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "iceandfire:graveyard/graveyard_top",
+        "processors": "iceandfire:graveyard_processors",
+        "projection": "rigid"
+      }
+    }
+  ]
+}

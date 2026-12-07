@@ -1,0 +1,6 @@
+{
+  "type": "iceandfire:hydra_cave",
+  "biomes": "#iceandfire:has_structure/hydra_cave",
+  "spawn_overrides": {},
+  "step": "surface_structures"
+}

@@ -1,0 +1,31 @@
+{
+  "template": "minecraft:iron_leggings",
+  "components": {
+    "minecraft:max_damage": 2400,
+    "minecraft:enchantable": {
+      "value": 30
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 9.0,
+        "id": "minecraft:armor.leggings",
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 6.0,
+        "id": "minecraft:armor.leggings",
+        "operation": "add_value",
+        "slot": "legs"
+      }
+    ],
+    "minecraft:equippable": {
+      "asset_id": "iceandfire:dragonsteel_lightning",
+      "equip_sound": "minecraft:item.armor.equip_diamond",
+      "slot": "legs"
+    },
+    "!minecraft:repairable": {}
+  }
+}

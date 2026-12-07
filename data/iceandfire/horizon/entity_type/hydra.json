@@ -1,0 +1,18 @@
+{
+  "template": "minecraft:wolf",
+  "attributes": {
+    "minecraft:max_health": 250.0,
+    "minecraft:movement_speed": 0.3,
+    "minecraft:attack_damage": 3.0,
+    "minecraft:armor": 1.0,
+    "minecraft:step_height": 0.6,
+    "minecraft:scale": 1.0
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "iceandfire:hydra_hurt",
+    "death": "iceandfire:hydra_die",
+    "step": "none"
+  },
+  "shadow_radius": 0.2571
+}

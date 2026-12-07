@@ -1,0 +1,17 @@
+{
+  "template": "minecraft:zombie",
+  "attributes": {
+    "minecraft:max_health": 50.0,
+    "minecraft:movement_speed": 0.35,
+    "minecraft:attack_damage": 10.0,
+    "minecraft:knockback_resistance": 1.0,
+    "minecraft:armor": 9.0,
+    "minecraft:spawn_reinforcements": 0.0
+  },
+  "sounds": {
+    "ambient": "iceandfire:troll_idle",
+    "hurt": "iceandfire:troll_hurt",
+    "death": "iceandfire:troll_die"
+  },
+  "shadow_radius": 0.473684
+}

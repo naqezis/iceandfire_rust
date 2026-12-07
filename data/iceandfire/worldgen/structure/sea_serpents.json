@@ -1,0 +1,6 @@
+{
+  "type": "iceandfire:sea_serpents",
+  "biomes": "#iceandfire:has_structure/sea_serpents",
+  "spawn_overrides": {},
+  "step": "surface_structures"
+}

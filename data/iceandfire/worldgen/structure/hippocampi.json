@@ -1,0 +1,6 @@
+{
+  "type": "iceandfire:hippocampi",
+  "biomes": "#iceandfire:has_structure/hippocampi",
+  "spawn_overrides": {},
+  "step": "surface_structures"
+}

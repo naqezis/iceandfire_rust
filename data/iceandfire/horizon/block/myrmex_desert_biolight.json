@@ -1,0 +1,22 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 0.0,
+    "explosion_resistance": 0.0,
+    "sounds": "minecraft:grass_block",
+    "map_color": 7,
+    "requires_tool": false,
+    "light": 7,
+    "occludes": false,
+    "push_reaction": "POPPED",
+    "random_ticks": true
+  },
+  "state_properties": {
+    "down": {
+      "type": "boolean"
+    }
+  },
+  "collision_shapes": {
+    "default": []
+  }
+}

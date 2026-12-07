@@ -1,0 +1,18 @@
+{
+  "template": "minecraft:zombie",
+  "attributes": {
+    "minecraft:max_health": 30.0,
+    "minecraft:movement_speed": 0.45,
+    "minecraft:attack_damage": 4.0,
+    "minecraft:follow_range": 128.0,
+    "minecraft:armor": 1.0,
+    "minecraft:spawn_reinforcements": 0.0
+  },
+  "sounds": {
+    "ambient": "minecraft:entity.wolf.growl",
+    "hurt": "minecraft:entity.wolf.hurt",
+    "death": "minecraft:entity.wolf.death",
+    "step": "minecraft:entity.wolf.step"
+  },
+  "shadow_radius": 0.5
+}

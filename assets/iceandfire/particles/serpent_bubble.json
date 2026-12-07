@@ -1,0 +1,7 @@
+{
+  "textures": ["iceandfire:serpent_bubble"],
+  "horizon:behaviour": {
+    "velocity": [0.0, 0.0, 0.0],
+    "size": [0.3, 0.3]
+  }
+}

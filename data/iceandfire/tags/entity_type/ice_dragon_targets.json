@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "#iceandfire:dragon_targets",
+    "minecraft:turtle",
+    "minecraft:dolphin",
+    "minecraft:cod",
+    "minecraft:pufferfish",
+    "minecraft:salmon",
+    "minecraft:tropical_fish"
+  ]
+}

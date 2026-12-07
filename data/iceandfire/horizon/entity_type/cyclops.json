@@ -1,0 +1,19 @@
+{
+  "template": "minecraft:zombie",
+  "attributes": {
+    "minecraft:max_health": 150.0,
+    "minecraft:movement_speed": 0.35,
+    "minecraft:attack_damage": 15.0,
+    "minecraft:follow_range": 32.0,
+    "minecraft:armor": 20.0,
+    "minecraft:step_height": 2.5,
+    "minecraft:scale": 4.102564,
+    "minecraft:spawn_reinforcements": 0.0
+  },
+  "sounds": {
+    "ambient": "iceandfire:cyclops_idle",
+    "hurt": "iceandfire:cyclops_hurt",
+    "death": "iceandfire:cyclops_die"
+  },
+  "shadow_radius": 0.39
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "D": "iceandfire:dread_stone_bricks"
+  },
+  "pattern": [
+    "DDD",
+    "D D",
+    "DDD"
+  ],
+  "result": {
+    "id": "iceandfire:dread_stone_tile",
+    "count": 8
+  },
+  "show_notification": true
+}

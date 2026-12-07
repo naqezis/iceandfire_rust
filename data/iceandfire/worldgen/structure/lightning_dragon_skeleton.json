@@ -1,0 +1,6 @@
+{
+  "type": "iceandfire:lightning_dragon_skeleton",
+  "biomes": "#iceandfire:has_structure/lightning_dragon_skeleton",
+  "spawn_overrides": {},
+  "step": "surface_structures"
+}

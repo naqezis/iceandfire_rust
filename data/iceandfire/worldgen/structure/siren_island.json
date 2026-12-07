@@ -1,0 +1,6 @@
+{
+  "type": "iceandfire:siren_island",
+  "biomes": "#iceandfire:has_structure/siren_island",
+  "spawn_overrides": {},
+  "step": "surface_structures"
+}

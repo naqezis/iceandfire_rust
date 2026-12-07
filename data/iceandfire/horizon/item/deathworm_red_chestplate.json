@@ -1,0 +1,31 @@
+{
+  "template": "minecraft:iron_chestplate",
+  "components": {
+    "minecraft:max_damage": 240,
+    "minecraft:enchantable": {
+      "value": 5
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 7.0,
+        "id": "minecraft:armor.chestplate",
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 1.5,
+        "id": "minecraft:armor.chestplate",
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ],
+    "minecraft:equippable": {
+      "asset_id": "iceandfire:deathworm_red",
+      "equip_sound": "minecraft:item.armor.equip_leather",
+      "slot": "chest"
+    },
+    "!minecraft:repairable": {}
+  }
+}

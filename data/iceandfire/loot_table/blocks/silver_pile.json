@@ -1,0 +1,147 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "name": "silver_pile",
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "iceandfire:silver_nugget",
+          "condition": {
+            "properties": {
+              "layers": "1"
+            },
+            "block": "iceandfire:silver_pile",
+            "type": "minecraft:block_state_property"
+          },
+          "modifier": [
+            {
+              "count": 2,
+              "type": "minecraft:set_count"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "iceandfire:silver_nugget",
+          "condition": {
+            "properties": {
+              "layers": "2"
+            },
+            "block": "iceandfire:silver_pile",
+            "type": "minecraft:block_state_property"
+          },
+          "modifier": [
+            {
+              "count": 4,
+              "type": "minecraft:set_count"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "iceandfire:silver_nugget",
+          "condition": {
+            "properties": {
+              "layers": "3"
+            },
+            "block": "iceandfire:silver_pile",
+            "type": "minecraft:block_state_property"
+          },
+          "modifier": [
+            {
+              "count": 6,
+              "type": "minecraft:set_count"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "iceandfire:silver_nugget",
+          "condition": {
+            "properties": {
+              "layers": "4"
+            },
+            "block": "iceandfire:silver_pile",
+            "type": "minecraft:block_state_property"
+          },
+          "modifier": [
+            {
+              "count": 8,
+              "type": "minecraft:set_count"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "iceandfire:silver_nugget",
+          "condition": {
+            "properties": {
+              "layers": "5"
+            },
+            "block": "iceandfire:silver_pile",
+            "type": "minecraft:block_state_property"
+          },
+          "modifier": [
+            {
+              "count": 10,
+              "type": "minecraft:set_count"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "iceandfire:silver_nugget",
+          "condition": {
+            "properties": {
+              "layers": "6"
+            },
+            "block": "iceandfire:silver_pile",
+            "type": "minecraft:block_state_property"
+          },
+          "modifier": [
+            {
+              "count": 12,
+              "type": "minecraft:set_count"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "iceandfire:silver_nugget",
+          "condition": {
+            "properties": {
+              "layers": "7"
+            },
+            "block": "iceandfire:silver_pile",
+            "type": "minecraft:block_state_property"
+          },
+          "modifier": [
+            {
+              "count": 14,
+              "type": "minecraft:set_count"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "iceandfire:silver_nugget",
+          "condition": {
+            "properties": {
+              "layers": "8"
+            },
+            "block": "iceandfire:silver_pile",
+            "type": "minecraft:block_state_property"
+          },
+          "modifier": [
+            {
+              "count": 16,
+              "type": "minecraft:set_count"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

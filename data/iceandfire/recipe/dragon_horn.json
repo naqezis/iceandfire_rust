@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "iceandfire:dragonbone",
+    "I": "#c:rods/wooden"
+  },
+  "pattern": [
+    "  B",
+    " BB",
+    "IB "
+  ],
+  "result": {
+    "id": "iceandfire:dragon_horn"
+  },
+  "show_notification": true
+}

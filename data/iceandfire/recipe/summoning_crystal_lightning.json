@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "iceandfire:lightning_dragon_blood",
+    "minecraft:ender_pearl",
+    "#c:gems/diamond",
+    "#c:gems/amethyst"
+  ],
+  "result": {
+    "id": "iceandfire:summoning_crystal_lightning"
+  }
+}

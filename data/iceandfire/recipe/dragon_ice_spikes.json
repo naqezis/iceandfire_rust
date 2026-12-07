@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "iceandfire:dragon_ice"
+  },
+  "pattern": [
+    "I I",
+    "I I"
+  ],
+  "result": {
+    "id": "iceandfire:dragon_ice_spikes",
+    "count": 4
+  },
+  "show_notification": true
+}

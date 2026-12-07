@@ -1,0 +1,6 @@
+{
+  "type": "iceandfire:myrmex_hive_jungle",
+  "biomes": "#iceandfire:has_structure/myrmex_hive_jungle",
+  "spawn_overrides": {},
+  "step": "surface_structures"
+}

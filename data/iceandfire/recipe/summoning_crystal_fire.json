@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "iceandfire:fire_dragon_blood",
+    "minecraft:ender_pearl",
+    "#c:gems/diamond",
+    "#c:gems/emerald"
+  ],
+  "result": {
+    "id": "iceandfire:summoning_crystal_fire"
+  }
+}

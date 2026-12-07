@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "iceandfire:dragonbone",
+    "iceandfire:wither_shard"
+  ],
+  "result": {
+    "id": "iceandfire:dragonbone_arrow",
+    "count": 5
+  }
+}

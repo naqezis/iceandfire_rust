@@ -1,0 +1,17 @@
+{
+  "template": "minecraft:wolf",
+  "attributes": {
+    "minecraft:max_health": 10.0,
+    "minecraft:movement_speed": 0.15,
+    "minecraft:attack_damage": 3.0,
+    "minecraft:follow_range": 64.0,
+    "minecraft:armor": 3.0,
+    "minecraft:step_height": 1.0
+  },
+  "sounds": {
+    "ambient": "iceandfire:deathworm_idle",
+    "hurt": "iceandfire:deathworm_hurt",
+    "death": "iceandfire:deathworm_die"
+  },
+  "shadow_radius": 0.25
+}

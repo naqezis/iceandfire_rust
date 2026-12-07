@@ -1,0 +1,12 @@
+[package]
+# Cargo's name and version are not the mod's identity: horizon-mod.toml is.
+name = "mod-iceandfire"
+version = "0.1.0"
+edition = "2024"
+license-file = "LICENSE"
+publish = false
+
+[dependencies]
+# The pinned SDK's API crate (.horizon/sdk/, never packed). The launcher builds against its own
+# copy of the same build. No other dependencies: registry crates would need `native-lock`.
+horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }

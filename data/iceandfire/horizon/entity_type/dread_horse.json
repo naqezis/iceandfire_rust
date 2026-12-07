@@ -1,0 +1,22 @@
+{
+  "template": "minecraft:zombie",
+  "attributes": {
+    "minecraft:max_health": 25.0,
+    "minecraft:movement_speed": 0.3,
+    "minecraft:armor": 4.0,
+    "minecraft:follow_range": 16.0,
+    "minecraft:spawn_reinforcements": 0.0
+  },
+  "sounds": {
+    "ambient": "minecraft:entity.skeleton_horse.ambient",
+    "hurt": "minecraft:entity.skeleton_horse.hurt",
+    "death": "minecraft:entity.skeleton_horse.death",
+    "step": "minecraft:entity.horse.step"
+  },
+  "shadow_radius": 0.75,
+  "passenger_attachments": [
+    0.0,
+    1.1125,
+    0.0
+  ]
+}

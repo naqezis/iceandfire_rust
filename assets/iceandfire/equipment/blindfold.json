@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "iceandfire:blindfold"
+      }
+    ],
+    "humanoid_baby": [
+      {
+        "texture": "iceandfire:blindfold"
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "iceandfire:silver_shovel",
+    "minecraft:copper_shovel",
+    "iceandfire:dragonbone_shovel",
+    "iceandfire:myrmex_desert_shovel",
+    "iceandfire:myrmex_jungle_shovel",
+    "iceandfire:dragonsteel_fire_shovel",
+    "iceandfire:dragonsteel_ice_shovel",
+    "iceandfire:dragonsteel_lightning_shovel"
+  ]
+}

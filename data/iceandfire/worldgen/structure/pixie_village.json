@@ -1,0 +1,6 @@
+{
+  "type": "iceandfire:pixie_village",
+  "biomes": "#iceandfire:has_structure/pixie_village",
+  "spawn_overrides": {},
+  "step": "surface_structures"
+}

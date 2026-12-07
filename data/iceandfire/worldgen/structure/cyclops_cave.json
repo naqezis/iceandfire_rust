@@ -1,0 +1,6 @@
+{
+  "type": "iceandfire:cyclops_cave",
+  "biomes": "#iceandfire:has_structure/cyclops_cave",
+  "spawn_overrides": {},
+  "step": "surface_structures"
+}

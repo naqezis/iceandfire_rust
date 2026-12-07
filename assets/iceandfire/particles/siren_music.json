@@ -1,0 +1,6 @@
+{
+  "textures": ["iceandfire:siren_music"],
+  "horizon:behaviour": {
+    "velocity": [0.0, 0.0, 0.0]
+  }
+}

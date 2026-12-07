@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:wolf",
+  "attributes": {
+    "minecraft:max_health": 50.0,
+    "minecraft:movement_speed": 0.4,
+    "minecraft:attack_damage": 7.0,
+    "minecraft:follow_range": 32.0
+  },
+  "sounds": {
+    "ambient": "iceandfire:amphithere_idle",
+    "hurt": "iceandfire:amphithere_hurt",
+    "death": "iceandfire:amphithere_die"
+  },
+  "shadow_radius": 0.64,
+  "passenger_attachments": [
+    0.0,
+    0.52,
+    0.0
+  ]
+}

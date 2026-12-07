@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:bone_block",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 10000.0,
+    "sounds": "minecraft:oak_log",
+    "map_color": 13,
+    "requires_tool": false
+  }
+}

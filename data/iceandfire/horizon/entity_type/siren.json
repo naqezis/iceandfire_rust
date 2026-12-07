@@ -1,0 +1,17 @@
+{
+  "template": "minecraft:wolf",
+  "attributes": {
+    "minecraft:max_health": 50.0,
+    "minecraft:movement_speed": 0.25,
+    "minecraft:attack_damage": 6.0,
+    "minecraft:step_height": 1.0,
+    "minecraft:scale": 1.5
+  },
+  "sounds": {
+    "ambient": "iceandfire:mermaid_idle",
+    "hurt": "iceandfire:mermaid_hurt",
+    "death": "iceandfire:mermaid_die",
+    "step": "none"
+  },
+  "shadow_radius": 0.533333
+}

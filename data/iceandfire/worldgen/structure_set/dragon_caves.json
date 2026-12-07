@@ -1,0 +1,26 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 180180,
+    "separation": 14,
+    "spacing": 20,
+    "exclusion_zone": {
+      "other_set": "iceandfire:dragon_roosts",
+      "chunk_count": 10
+    }
+  },
+  "structures": [
+    {
+      "structure": "iceandfire:fire_dragon_cave",
+      "weight": 1
+    },
+    {
+      "structure": "iceandfire:ice_dragon_cave",
+      "weight": 1
+    },
+    {
+      "structure": "iceandfire:lightning_dragon_cave",
+      "weight": 1
+    }
+  ]
+}

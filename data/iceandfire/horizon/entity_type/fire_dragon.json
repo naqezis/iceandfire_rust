@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:wolf",
+  "attributes": {
+    "minecraft:max_health": 20.0,
+    "minecraft:movement_speed": 0.15,
+    "minecraft:attack_damage": 1.0,
+    "minecraft:follow_range": 128.0
+  },
+  "sounds": {
+    "ambient": "iceandfire:firedragon_teen_idle",
+    "hurt": "iceandfire:firedragon_teen_hurt",
+    "death": "iceandfire:firedragon_teen_death"
+  },
+  "shadow_radius": 0.732601,
+  "passenger_attachments": [
+    0.0,
+    0.72,
+    0.49
+  ]
+}
