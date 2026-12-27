@@ -1,0 +1,31 @@
+{
+  "parent": "iceandfire:iceandfire/root",
+  "criteria": {
+    "obtained": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "iceandfire:bestiary"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "iceandfire:bestiary"
+    },
+    "title": {
+      "translate": "advancements.iceandfire.bestiary.title"
+    },
+    "description": {
+      "translate": "advancements.iceandfire.bestiary.description"
+    }
+  },
+  "requirements": [
+    [
+      "obtained"
+    ]
+  ]
+}

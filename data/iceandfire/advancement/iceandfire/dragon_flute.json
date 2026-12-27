@@ -1,0 +1,31 @@
+{
+  "parent": "iceandfire:iceandfire/dragon_egg",
+  "criteria": {
+    "obtained": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "iceandfire:dragon_flute"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "iceandfire:dragon_flute"
+    },
+    "title": {
+      "translate": "advancements.iceandfire.dragon_flute.title"
+    },
+    "description": {
+      "translate": "advancements.iceandfire.dragon_flute.description"
+    }
+  },
+  "requirements": [
+    [
+      "obtained"
+    ]
+  ]
+}

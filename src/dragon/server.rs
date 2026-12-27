@@ -6,7 +6,7 @@
 //! while its physics runs on, and this module steers it: gravity off in the air, a velocity
 //! towards where it wants to be each tick, as Ice and Fire's `DragonFlightManager`, its flight
 //! move helper and its rider controls do.
-use super::{anim, breath, flag, grief, inventory, melee, DragonData, DragonKind, DRAGON};
+use super::{anim, breath, breeding, flag, grief, inventory, melee, DragonData, DragonKind, DRAGON};
 use crate::ride::{chance, input, keys, look_target, next, unit};
 use mod_api::{
     AttributeModifier, AttributeOperation, Compound, EntityRef, EquipmentSlot, Hand, Holder, Identifier, ItemStack,
@@ -52,6 +52,7 @@ struct Brain {
     hunted: Option<u32>,
     /// Its animation and fight.
     combat: melee::Combat,
+    courtship: breeding::Courtship,
 }
 
 static BRAINS: LazyLock<Mutex<HashMap<u32, Brain>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -99,6 +100,11 @@ fn tag_number(tags: &[String], prefix: &str) -> Option<i32> {
     tags.iter().find_map(|t| t.strip_prefix(prefix).and_then(|n| n.parse().ok()))
 }
 
+/// `finalizeSpawn` picks a day from 1 to 80. Hatchlings and generated dragons carry an exact age.
+fn spawn_age(tags: &[String], rng: &mut u64) -> i32 {
+    tag_number(tags, "iaf_age_").unwrap_or_else(|| (next(rng) % 80) as i32 + 1).clamp(0, 1000)
+}
+
 /// First tick of a dragon nobody set up yet: a summoned one, or one an egg just hatched. Its
 /// colour and sex are random unless tags name them.
 fn set_up(host: &mut dyn ServerHost, entity: EntityRef, data: &mut DragonData, rng: &mut u64) {
@@ -108,9 +114,7 @@ fn set_up(host: &mut dyn ServerHost, entity: EntityRef, data: &mut DragonData, r
         Some(m) => m != 0,
         None => chance(rng, 2),
     };
-    // A dragon summoned without an age is a young adult (stage 3), big enough to fly.
-    let days = tag_number(&tags, "iaf_age_").unwrap_or(50).clamp(0, 1000);
-    data.age_ticks = days * super::TICKS_PER_DAY;
+    data.age_ticks = spawn_age(&tags, rng) * super::TICKS_PER_DAY;
     data.home = entity.block_position(host).unwrap_or([0, 64, 0]);
     // A roost's dragon has its home there and doesn't age (`spawnDragon`). A cave's dragon gets a
     // `homePos` but not `hasHomePosition` (`createDragon`): one generated before the port knew it
@@ -368,7 +372,22 @@ pub fn tick(host: &mut dyn ServerHost, id: u32, kind: DragonKind) {
         melee::breath_tick(&mut brain.combat, data.stage(), data.has(flag::SLEEPING), &mut rng);
         brain.rng = rng;
     }
-    if data.has(flag::SLEEPING) {
+    let was_in_love = data.love_until != 0;
+    let courting = was_in_love
+        && !data.has(flag::SLEEPING | flag::SITTING)
+        && rider.is_none() && !carried && !melee::holding(&brain.combat)
+        && mob.no_ai(&*host) != Some(true)
+        && brain.courtship.tick(host, entity, mob, kind, &mut data, &mut brain.rng);
+    if !courting {
+        brain.courtship.interrupt();
+    }
+    dirty |= was_in_love && data.love_until == 0;
+    if courting {
+        // The mating goal takes priority over returning to the roost, hunting and flight.
+        if data.has(flag::FLYING | flag::HOVERING) || brain.ai_paused {
+            land(host, entity, mob, &mut data, brain, false);
+        }
+    } else if data.has(flag::SLEEPING) {
         pause_ai(host, mob, brain, true);
     } else {
         match rider {
@@ -406,7 +425,7 @@ pub fn tick(host: &mut dyn ServerHost, id: u32, kind: DragonKind) {
         }
     }
     // From stage 3 it breaks through what is in its way, unless it sits or sleeps.
-    if brain.ticks % grief::BREAK_EVERY == 0 && !data.has(flag::SITTING) && !data.has(flag::SLEEPING) {
+    if !courting && brain.ticks % grief::BREAK_EVERY == 0 && !data.has(flag::SITTING) && !data.has(flag::SLEEPING) {
         grief::break_blocks(host, entity, &data, || unit(&mut brain.rng));
     }
     if data.flags != was {
@@ -1144,7 +1163,7 @@ fn eat_sound(host: &mut dyn ServerHost, entity: EntityRef, sound: &str) {
 /// A player right-clicks a dragon (`EntityDragonBase.mobInteract`). Its owner mounts it from
 /// stage 3 with an empty hand, orders it with the dragon staff (stand, sit, escort; sneaking sets
 /// or clears its home), grows it a day with a dragon meal and feeds it meat; a creative dragon
-/// meal tames it for anyone. Nothing else does anything: nobody tames a dragon with a bone, and
+/// meal tames it for anyone. Its kind's stew starts courtship from stage 4. Nobody tames it with a bone, and
 /// no item makes it sit as the wolf it copies would. True when the click is spent.
 pub fn interact(host: &mut dyn ServerHost, id: u32, stack: Option<&ItemStack>, hand: Hand) -> bool {
     let Some(entity) = host.entity(id) else { return false };
@@ -1184,6 +1203,18 @@ pub fn interact(host: &mut dyn ServerHost, id: u32, stack: Option<&ItemStack>, h
         use_one(host);
         return true;
     }
+    // As in mobInteract, breeding food is checked before ownership.
+    if let Some(kind) = breeding::stew(&item)
+        && kind_of(host, entity) == Some(kind)
+        && let Some(now) = entity.level(host).and_then(|level| level.game_time(host))
+        && breeding::feed(&mut data, now)
+    {
+        if DRAGON.set(host, Holder::Entity(id), data).is_ok() {
+            use_one(host);
+            breeding::hearts(host, entity, 7);
+        }
+        return true;
+    }
     if living.owner(host) != Some(player.uuid()) {
         return true;
     }
@@ -1211,7 +1242,7 @@ pub fn interact(host: &mut dyn ServerHost, id: u32, stack: Option<&ItemStack>, h
         }
         // An unbound summoning crystal of its kind binds it.
         crystal if super::tools::crystal_kind(crystal).is_some_and(|k| Some(k) == kind_of(host, entity))
-            && stack.is_some_and(|s| !super::tools::bound(host, s)) =>
+            && stack.is_some_and(|s| !super::tools::bound(s)) =>
         {
             if let Some(s) = stack {
                 super::tools::bind(host, player, entity, s, hand);
@@ -1266,7 +1297,7 @@ pub fn interact(host: &mut dyn ServerHost, id: u32, stack: Option<&ItemStack>, h
             use_one(host);
         }
         "iceandfire:dragon_meal" => {
-            data.age_ticks = data.age_ticks.saturating_add(super::TICKS_PER_DAY);
+            data.grow_day();
             data.hunger = (data.hunger + 20).min(100);
             let _ = DRAGON.set(host, Holder::Entity(id), data);
             let _ = living.heal(host, health.min((max / 2.0).floor()));
@@ -1310,5 +1341,22 @@ pub fn on_death(host: &mut dyn ServerHost, id: u32, kind: DragonKind) {
         melee::drop_prey(host, entity, &mut brain.combat);
     }
     super::corpse::lie_down(host, id, kind);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spawn_ages_vary_but_eggs_and_generated_dragons_keep_their_tags() {
+        let mut rng = 17;
+        for days in [0, 60, 125] {
+            assert_eq!(spawn_age(&[format!("iaf_age_{days}")], &mut rng), days);
+        }
+        let ages: Vec<_> = (0..512).map(|_| spawn_age(&[], &mut rng)).collect();
+        assert!(ages.iter().all(|d| (1..=80).contains(d)));
+        assert!(ages.iter().any(|&d| d < 25));
+        assert!(ages.iter().any(|&d| d >= 75));
+    }
 }
 

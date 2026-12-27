@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "iceandfire:sea_serpent_fang",
+    "minecraft:paper"
+  ],
+  "result": {
+    "id": "iceandfire:banner_pattern_sea_serpent"
+  }
+}

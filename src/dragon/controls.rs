@@ -31,7 +31,11 @@ const MOVEMENT: [(&str, i32); 7] = [
 
 static TOKEN: OnceLock<ToServer<VarInt>> = OnceLock::new();
 /// The keys the server was last told.
-static SENT: Mutex<i32> = Mutex::new(0);
+static SENT: Mutex<Option<i32>> = Mutex::new(None);
+
+pub fn disconnect() {
+    *SENT.lock().unwrap_or_else(|p| p.into_inner()) = None;
+}
 
 /// At load: the dragon keys on Options > Controls, and the payload that carries a rider's keys.
 pub fn register(r: &mut dyn Registrar) {
@@ -70,10 +74,10 @@ pub fn client_tick(host: &mut dyn ClientHost) {
         }
     }
     let mut sent = SENT.lock().unwrap_or_else(|p| p.into_inner());
-    if keys != *sent
+    if Some(keys) != *sent
         && let Some(token) = TOKEN.get()
         && token.send(host, &VarInt(keys)).is_ok()
     {
-        *sent = keys;
+        *sent = Some(keys);
     }
 }

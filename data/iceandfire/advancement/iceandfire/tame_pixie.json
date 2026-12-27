@@ -1,0 +1,33 @@
+{
+  "parent": "iceandfire:iceandfire/bestiary",
+  "criteria": {
+    "tamed": {
+      "trigger": "minecraft:tame_animal",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "iceandfire:pixie"
+          }
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "iceandfire:pixie_dust"
+    },
+    "title": {
+      "translate": "advancements.iceandfire.tame_pixie.title"
+    },
+    "description": {
+      "translate": "advancements.iceandfire.tame_pixie.description"
+    }
+  },
+  "requirements": [
+    [
+      "tamed"
+    ]
+  ]
+}

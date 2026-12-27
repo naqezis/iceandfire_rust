@@ -1,15 +1,14 @@
 id = "iceandfire_rust"
 name = "Ice and Fire"
-version = "2.1.13-horizon.2"
+version = "2.1.13-horizon.8"
 description = "Ice and Fire 2.1.13 (Raptorfarian, Alexthe666) rewritten for Horizon: dragons, mythical creatures, their gear and their world."
-authors = ["Raptorfarian", "Alexthe666", "naqezis (Horizon port)"]
+authors = ["Raptorfarian", "Alexthe666", "naqezis (Horizon port)", "TheApple05 (26.4.1 fork)"]
 # Ice and Fire's own licence (LICENSE) for the whole, and LGPL-3.0-or-later for the files from Ice and Fire
 # Community Edition (LICENSE-LGPL-3.0.txt): a modified version is conveyed under the same terms (NOTICE.md).
 license = "LicenseRef-IceAndFire-Custom-Library-License AND LGPL-3.0-or-later"
-license_url = "https://github.com/naqezis/iceandfire_rust/blob/main/NOTICE.md"
+license_url = "https://github.com/TheApple05/iceandfire_rust/blob/main/NOTICE.md"
 credits = "Ice and Fire by Raptorfarian and Alexthe666; files from Ice and Fire Community Edition by IAFEnvoy, xiaowu and uoay"
-homepage = "https://github.com/naqezis/iceandfire_rust"
-issues = "https://github.com/naqezis/iceandfire_rust/issues"
+homepage = "https://github.com/TheApple05/iceandfire_rust"
 # A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
 api = "0.2"
 side = "both"
@@ -20,6 +19,6 @@ namespaces = ["iceandfire"]
 capabilities = ["registries"]
 
 [native]
-game = "26.3"
-horizon = "11cd4438f756aa5ed1fb90802dfde0cf7a9e38be"
-mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+game = "26.4.1"
+horizon = "0342a42bd8279d6d5ba4b06ef6f3271b797f5667"
+mixins = "4b21053b491513f3991272cca1898e39889de06c"

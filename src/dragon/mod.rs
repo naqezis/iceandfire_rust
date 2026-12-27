@@ -7,6 +7,7 @@
 //! and flight; [`controls`] carries its rider's keys; [`client`] draws it with Ice and Fire's own
 //! Tabula models.
 pub mod breath;
+mod breeding;
 pub mod camera;
 pub mod client;
 pub mod controls;
@@ -136,6 +137,9 @@ pub struct DragonData {
     pub health: f32,
     /// 0 to 100 (`getHunger`): 50 when it is made, one less every 3000 ticks, more as it eats.
     pub hunger: u8,
+    /// Game time deadlines, so clients need no per-tick breeding updates.
+    pub love_until: i64,
+    pub breed_again_at: i64,
     /// Its armour pieces' ordinals, head, neck, body, tail (`getArmorOrdinal`, 0 for none):
     /// what its renderer draws over it.
     pub armor: [u8; 4],
@@ -154,6 +158,13 @@ pub struct DragonData {
 impl DragonData {
     pub fn age_days(&self) -> i32 {
         self.age_ticks / TICKS_PER_DAY
+    }
+
+    /// `EntityDragonBase.growDragon(1)` advances to the next whole day.
+    fn grow_day(&mut self) {
+        if !self.has(flag::AGELESS) {
+            self.age_ticks = (self.age_days() + 1).saturating_mul(TICKS_PER_DAY);
+        }
     }
 
     /// 1 to 5 (`getDragonStage`).
@@ -216,6 +227,8 @@ fn new_data() -> DragonData {
         command: 0,
         health: 0.0,
         hunger: 50,
+        love_until: 0,
+        breed_again_at: 0,
         armor: [0; 4],
         banner: None,
         anim: 0,
@@ -244,6 +257,12 @@ pub(crate) fn encode(d: &DragonData) -> Result<Compound, AttachmentError> {
     c.insert("command".into(), Tag::Byte(d.command as i8));
     c.insert("health".into(), Tag::Float(d.health.to_bits()));
     c.insert("hunger".into(), Tag::Byte(d.hunger as i8));
+    if d.love_until != 0 {
+        c.insert("love_until".into(), Tag::Long(d.love_until));
+    }
+    if d.breed_again_at != 0 {
+        c.insert("breed_again_at".into(), Tag::Long(d.breed_again_at));
+    }
     c.insert("armor".into(), Tag::ByteArray(d.armor.to_vec()));
     if let Some(banner) = &d.banner {
         c.insert("banner".into(), Tag::Compound(banner.clone()));
@@ -260,6 +279,10 @@ pub(crate) fn encode(d: &DragonData) -> Result<Compound, AttachmentError> {
 }
 
 pub(crate) fn decode(c: &Compound) -> Result<DragonData, AttachmentError> {
+    let deadline = |key: &str| match c.get(&key.into()) {
+        Some(Tag::Long(t)) => (*t).max(0),
+        _ => 0,
+    };
     let home = match c.get(&"home".into()) {
         Some(Tag::IntArray(v)) if v.len() == 3 => [v[0], v[1], v[2]],
         _ => [0, 0, 0],
@@ -278,6 +301,8 @@ pub(crate) fn decode(c: &Compound) -> Result<DragonData, AttachmentError> {
         },
         // A dragon saved before it had hunger: as hungry as a new one.
         hunger: int(c, "hunger").unwrap_or(50).clamp(0, 100) as u8,
+        love_until: deadline("love_until"),
+        breed_again_at: deadline("breed_again_at"),
         armor: match c.get(&"armor".into()) {
             Some(Tag::ByteArray(v)) if v.len() == 4 => [v[0], v[1], v[2], v[3]].map(|o| o.min(8)),
             _ => [0; 4],

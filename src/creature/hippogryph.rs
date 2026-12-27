@@ -34,6 +34,9 @@ const CREAMY: u8 = 4;
 const DARK_BROWN: u8 = 5;
 const WHITE: u8 = 6;
 const DODO: u8 = 9;
+static TAME: super::FoodTag = super::FoodTag::new("iceandfire:tame_hippogryph");
+static BREED: super::FoodTag = super::FoodTag::new("iceandfire:breed_hippogryph");
+static TEMPT: super::FoodTag = super::FoodTag::new("iceandfire:tempt_hippogryph");
 /// `MAX_HEALTH`.
 pub const MAX_HEALTH: f32 = 40.0;
 /// Its `minecraft:scale`. The client picks (aims at) a content mob by its template's box times
@@ -276,11 +279,16 @@ pub fn join(host: &mut dyn ServerHost, id: u32) {
     }
     // Its goals (`registerGoals`), the wolf's sitting and owner's defence kept: the wild
     // hunting is the tick's, which knows whether it is tame.
-    let rabbit = vec!["minecraft:rabbit".to_owned(), "minecraft:cooked_rabbit".to_owned()];
+    let tempt_items = TEMPT.key(host)
+        .and_then(|key| host.tags().items(key))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|item| item.id(&*host))
+        .collect();
     let goals = vec![
         (1, GoalSpec::Float),
         (3, GoalSpec::MeleeAttack { speed: 1.2, follow_unseen: true }),
-        (5, GoalSpec::Tempt { speed: 1.0, items: rabbit, can_scare: false }),
+        (5, GoalSpec::Tempt { speed: 1.0, items: tempt_items, can_scare: false }),
         (7, GoalSpec::Stroll { speed: 1.0, interval: 120, water_avoiding: Some(0.001), swim: false, flying: false }),
         (8, GoalSpec::LookAtPlayer { range: 6.0, probability: 0.02, only_horizontal: false, mobs: true, only: None }),
         (8, GoalSpec::RandomLookAround),
@@ -833,10 +841,10 @@ fn seek_food(host: &mut dyn ServerHost, entity: EntityRef, living: LivingRef, mo
                 continue;
             }
             let Some(ie) = host.item_entity(e) else { continue };
-            let is_foot = ie.stack(&*host).is_some_and(|s| s.item().id(&*host) == "minecraft:rabbit_foot");
+            let can_tame = TAME.matches(host, ie.stack(&*host).as_ref());
             let Some(at) = e.position(&*host) else { continue };
             let d2 = (at[0] - pos[0]).powi(2) + (at[1] - pos[1]).powi(2) + (at[2] - pos[2]).powi(2);
-            if is_foot && best.as_ref().is_none_or(|(d, _)| d2 < *d) {
+            if can_tame && best.as_ref().is_none_or(|(d, _)| d2 < *d) {
                 best = Some((d2, e));
             }
         }
@@ -870,14 +878,10 @@ fn seek_food(host: &mut dyn ServerHost, entity: EntityRef, living: LivingRef, mo
         return true;
     }
     brain.food = None;
-    let Some(s) = ie.stack(&*host) else { return false };
-    match s.clone().shrink(1) {
-        Some(rest) => {
-            let _ = ie.set_stack(host, rest);
-        }
-        None => {
-            let _ = item.discard(host);
-        }
+    // Capture the thrower before consuming the last item removes its entity.
+    let owner = ie.owner(host);
+    if !TAME.eat_one(host, ie) {
+        return false;
     }
     sound(host, entity, "minecraft:entity.generic.eat", 1.0, 1.0);
     start_anim(data, anim_id::EAT);
@@ -886,7 +890,7 @@ fn seek_food(host: &mut dyn ServerHost, entity: EntityRef, living: LivingRef, mo
     let feedings = data.count;
     if feedings > 3
         && (feedings > 7 || chance(&mut brain.rng, 3))
-        && let Some(thrower) = ie.owner(&*host)
+        && let Some(thrower) = owner
         && thrower.kind(&*host).map(|k| k.id(&*host)).as_deref() == Some("minecraft:player")
         && let Some(uuid) = thrower.uuid(host)
     {
@@ -894,6 +898,7 @@ fn seek_food(host: &mut dyn ServerHost, entity: EntityRef, living: LivingRef, mo
         nbt.insert("Owner".into(), Tag::IntArray(crate::dragon::egg::uuid_ints(uuid).to_vec()));
         nbt.insert("Sitting".into(), Tag::Byte(1));
         merge(host, entity, living, nbt);
+        super::award_taming(host, living, uuid, "hippogryph");
         let _ = mob.set_target(host, None);
         data.set(flag::SITTING, true);
         particles(host, entity, 0, 7);
@@ -1001,7 +1006,7 @@ pub fn interact(host: &mut dyn ServerHost, id: u32, stack_in_hand: Option<&ItemS
             let word = if sit { "sit" } else { "stand" };
             let _ = player.action_bar(host, Text::translate(format!("hippogryph.command.{word}"), vec![]));
         }
-        "minecraft:rabbit_stew" if !baby && brain.breed_cooldown == 0 && brain.love == 0 => {
+        _ if !baby && brain.breed_cooldown == 0 && brain.love == 0 && BREED.matches(host, stack_in_hand) => {
             brain.love = 600;
             sound(host, entity, "minecraft:entity.generic.eat", 1.0, 1.0);
             particles(host, entity, 0, 4);

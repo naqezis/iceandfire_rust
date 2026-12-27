@@ -11,7 +11,7 @@ use mod_api::{
 };
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicI32, Ordering};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
 const MOD: &str = crate::MOD_ID;
 /// The book (`X`, `Y`).
@@ -24,7 +24,6 @@ pub(super) const D1: &str = "iceandfire:gui/bestiary/drawings_1";
 /// The text's colour, the title's, and the register's labels (`0X303030`, `0X7A756A`, white).
 const INK: u32 = 0xFF30_3030;
 const TITLE: u32 = 0xFF7A_756A;
-const WHITE: u32 = 0xFFFF_FFFF;
 
 /// The book as it is open.
 struct Book {
@@ -39,7 +38,7 @@ struct Book {
 
 static OPEN: LazyLock<Mutex<Option<Book>>> = LazyLock::new(|| Mutex::new(None));
 /// The text files read so far, by resource.
-static TEXTS: LazyLock<Mutex<HashMap<String, Option<Vec<String>>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static TEXTS: LazyLock<Mutex<HashMap<String, Option<Arc<[String]>>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 static KEYS: LazyLock<Mutex<HashMap<String, Option<ItemKey>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 /// The client's ticks (`player.tickCount`'s stand-in for the switching pictures).
 static TICKS: AtomicI32 = AtomicI32::new(0);
@@ -136,18 +135,17 @@ impl<'a> Painter<'a> {
         self.pop();
     }
 
-    /// `font.drawInBatch` at (x, y) under the pose. The API draws no scaled text (its pose
-    /// operations aren't exported), so the text keeps the game's size where the pose puts it.
+    /// Scale the glyphs about the same transformed origin as the illustrations.
     fn text(&mut self, text: &str, x: f32, y: f32, argb: u32, shadow: bool) {
         let at = self.at(x, y);
-        self.draw.text(text, at, argb, shadow);
+        self.draw.text_scaled(text, at, argb, shadow, self.pose[0]);
     }
 }
 
 /// The lines of a kind's spread (`<kind>_<page>.txt`) in the client's language, else English.
 /// The language is the options' code (`options.languageCode`, such as `ru_ru`): the lang files'
 /// own `language.code` is another form (`rus_RU`) that names no folder.
-fn lines(host: &dyn ClientHost, kind: usize, page: i32) -> Vec<String> {
+fn lines(host: &dyn ClientHost, kind: usize, page: i32) -> Arc<[String]> {
     let lang = host.client_session().client_language().unwrap_or_else(|| "en_us".to_string()).to_lowercase();
     let file = format!("{}_{}.txt", KINDS[kind].0, page);
     let mut texts = TEXTS.lock().unwrap_or_else(|p| p.into_inner());
@@ -165,7 +163,7 @@ fn lines(host: &dyn ClientHost, kind: usize, page: i32) -> Vec<String> {
             return lines;
         }
     }
-    Vec::new()
+    Arc::default()
 }
 
 /// `imageFromTxt`: the `<image>`, `<item>`, `<block>` and `<recipe>` lines.
@@ -265,15 +263,33 @@ fn text(p: &mut Painter, host: &dyn ClientHost, kind: usize, lines: &[String]) {
     let title = host.translate(&format!("bestiary.{}", KINDS[kind].0)).unwrap_or_default();
     let width = p.draw.text_width(&title);
     let scale = if width <= 100.0 { 2.0 } else { width * 0.0125 };
+    let scale = scale.min(190.0 / (10.0 + width));
     p.push();
     p.scale(scale, scale);
     p.text(&title, 10.0, 2.0, TITLE, false);
     p.pop();
 }
 
-/// The book's corner (`(width - X) / 2`, `(height - Y) / 2`, as ints).
-fn corner(size: [f32; 2]) -> (i32, i32) {
-    ((size[0] as i32 - W) / 2, (size[1] as i32 - H) / 2)
+/// Both the drawing and hit targets use coordinates in the 390 × 245 spread.
+struct Layout {
+    left: f32,
+    top: f32,
+    scale: f32,
+}
+
+impl Layout {
+    fn new([w, h]: [f32; 2]) -> Self {
+        let scale = (w / W as f32).min(h / H as f32).clamp(f32::EPSILON, 1.0);
+        Self { left: ((w - W as f32 * scale) / 2.0).floor(), top: ((h - H as f32 * scale) / 2.0).floor(), scale }
+    }
+
+    fn rect(&self, x: f32, y: f32, w: f32, h: f32) -> [f32; 4] {
+        [self.left + x * self.scale, self.top + y * self.scale, w * self.scale, h * self.scale]
+    }
+
+    fn local(&self, [x, y]: [f32; 2]) -> [f32; 2] {
+        [(x - self.left) / self.scale, (y - self.top) / self.scale]
+    }
 }
 
 fn inside(m: [f32; 2], x: i32, y: i32, w: i32, h: i32) -> bool {
@@ -281,9 +297,8 @@ fn inside(m: [f32; 2], x: i32, y: i32, w: i32, h: i32) -> bool {
 }
 
 /// Register button `i`'s corner.
-fn index_button(cx: i32, cy: i32, i: i32) -> (i32, i32) {
-    let column = i % 2;
-    (cx + 15 + column * 200, cy + 10 + (i % 10) * 20 - if column == 1 { 20 } else { 0 })
+fn index_button(i: i32) -> (i32, i32) {
+    (15 + (i % 2) * 200, 10 + (i % 10 / 2) * 40)
 }
 
 pub fn render(host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
@@ -292,49 +307,54 @@ pub fn render(host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
     }
     let guard = OPEN.lock().unwrap_or_else(|p| p.into_inner());
     let Some(book) = guard.as_ref() else { return };
-    let mouse = event.screen.mouse;
     let draw = &mut *event.draw;
     let size = draw.size();
     *SIZE.lock().unwrap_or_else(|p| p.into_inner()) = size;
-    let (cx, cy) = corner(size);
+    let layout = Layout::new(size);
+    let mouse = layout.local(event.screen.mouse);
     // `renderBackground`: the world dimmed.
     draw.fill_gradient([0.0, 0.0, size[0], size[1]], 0xC010_1010, 0xD010_1010);
     // The book: 390 × 245 of the texture taken as 390 × 390.
-    let _ = draw.sprite(BOOK, [0.0, 0.0, 512.0, H as f32 * 512.0 / W as f32], [cx as f32, cy as f32, W as f32, H as f32], None);
+    let _ = draw.sprite(BOOK, [0.0, 0.0, 512.0, H as f32 * 512.0 / W as f32], layout.rect(0.0, 0.0, W as f32, H as f32), None);
     if !book.index
         && let Some(kind) = book.kind
     {
         let lines = lines(host, kind, book.page);
-        let mut p = Painter::new(host, &mut *draw, [1.0, 1.0, cx as f32, cy as f32]);
+        let mut p = Painter::new(host, &mut *draw, [layout.scale, layout.scale, layout.left, layout.top]);
         from_tags(&mut p, &lines);
         pages::draw(&mut p, kind, book.page, TICKS.load(Ordering::Relaxed));
         text(&mut p, host, kind, &lines);
-        // The page numbers, where the original puts them (its corner again, under the corner).
-        let left = book.page * 2 + 1;
-        let y = cy as f32 - H as f32 * 0.13;
-        p.text(&left.to_string(), cx as f32, y, INK, false);
-        p.text(&(left + 1).to_string(), cx as f32, y, INK, false);
+        // The original draws both page numbers at the same position. Center each in its footer.
+        for side in 0..2 {
+            let number = (book.page * 2 + 1 + side).to_string();
+            let center = W as f32 * (0.25 + side as f32 * 0.5);
+            let x = (center - p.draw.text_width(&number) * 0.5).floor();
+            p.text(&number, x, 218.0, INK, false);
+        }
     }
     // `ChangePageButton`s: 23 × 10, the left one 13 lower on the sheet, 23 across under the mouse.
-    for (x, right) in [(cx + 15, false), (cx + 357, true)] {
-        let y = cy + 215;
+    for (x, right) in [(15, false), (357, true)] {
+        let y = 215;
         let u = if inside(mouse, x, y, 23, 10) { 23.0 } else { 0.0 };
         let v = if right { 64.0 } else { 77.0 };
-        let _ = draw.sprite(WIDGETS, [u, v, 23.0, 10.0], [x as f32, y as f32, 23.0, 10.0], None);
+        let _ = draw.sprite(WIDGETS, [u, v, 23.0, 10.0], layout.rect(x as f32, y as f32, 23.0, 10.0), None);
     }
-    // `IndexPageButton`s: the register's spread, 160 × 32, the name centred in white.
+    // `IndexPageButton`s: the register's spread, 160 × 32, the name centred on parchment.
     if book.index {
         for (i, &kind) in book.kinds.iter().enumerate() {
             let i = i as i32;
             if i < 10 * book.index_page || i >= 10 * (book.index_page + 1) {
                 continue;
             }
-            let (x, y) = index_button(cx, cy, i);
+            let (x, y) = index_button(i);
             let v = if inside(mouse, x, y, 160, 32) { 32.0 } else { 0.0 };
-            let _ = draw.sprite(WIDGETS, [0.0, v, 160.0, 32.0], [x as f32, y as f32, 160.0, 32.0], None);
+            let _ = draw.sprite(WIDGETS, [0.0, v, 160.0, 32.0], layout.rect(x as f32, y as f32, 160.0, 32.0), None);
             let label = host.translate(&format!("bestiary.{}", KINDS[kind].0)).unwrap_or_default();
             let width = draw.text_width(&label);
-            draw.text(&label, [(x + 80) as f32 - (width / 2.0).floor(), (y + 12) as f32], WHITE, true);
+            let scale = (150.0 / width.max(1.0)).min(1.0);
+            let left = (x + 80) as f32 - (width * scale * 0.5).floor();
+            let [tx, ty, ..] = layout.rect(left, (y + 12) as f32, 0.0, 0.0);
+            draw.text_scaled(&label, [tx, ty], INK, false, scale * layout.scale);
         }
     }
 }
@@ -350,9 +370,9 @@ pub fn click(host: &dyn ClientHost, event: &mut ScreenMouseButtonPressedPreEvent
     }
     let mut guard = OPEN.lock().unwrap_or_else(|p| p.into_inner());
     let Some(book) = guard.as_mut() else { return Flow::Continue };
-    let mouse = event.screen.mouse;
-    let (cx, cy) = corner(*SIZE.lock().unwrap_or_else(|p| p.into_inner()));
-    if inside(mouse, cx + 15, cy + 215, 23, 10) {
+    let layout = Layout::new(*SIZE.lock().unwrap_or_else(|p| p.into_inner()));
+    let mouse = layout.local(event.screen.mouse);
+    if inside(mouse, 15, 215, 23, 10) {
         if book.index {
             if book.index_page > 0 {
                 book.index_page -= 1;
@@ -368,7 +388,7 @@ pub fn click(host: &dyn ClientHost, event: &mut ScreenMouseButtonPressedPreEvent
         }
         return Flow::Cancel;
     }
-    if inside(mouse, cx + 357, cy + 215, 23, 10) {
+    if inside(mouse, 357, 215, 23, 10) {
         if book.index {
             if book.index_page < book.index_total - 1 {
                 book.index_page += 1;
@@ -388,7 +408,7 @@ pub fn click(host: &dyn ClientHost, event: &mut ScreenMouseButtonPressedPreEvent
             if i < 10 * book.index_page || i >= 10 * (book.index_page + 1) {
                 continue;
             }
-            let (x, y) = index_button(cx, cy, i);
+            let (x, y) = index_button(i);
             if inside(mouse, x, y, 160, 32) {
                 turn(host);
                 book.index = false;
@@ -399,4 +419,26 @@ pub fn click(host: &dyn ClientHost, event: &mut ScreenMouseButtonPressedPreEvent
         }
     }
     Flow::Continue
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn navigation_and_index_stay_visible_and_clickable_at_large_gui_scales() {
+        for size in [[320.0, 240.0], [426.0, 240.0], [576.0, 360.0], [854.0, 480.0]] {
+            let layout = Layout::new(size);
+            let targets = (0..10).map(|i| {
+                let (x, y) = index_button(i);
+                (x, y, 160, 32)
+            }).chain([(15, 215, 23, 10), (357, 215, 23, 10)]);
+            for (x, y, w, h) in targets {
+                let [left, top, width, height] = layout.rect(x as f32, y as f32, w as f32, h as f32);
+                assert!(left >= 0.0 && top >= 0.0 && left + width <= size[0] && top + height <= size[1]);
+                let click = layout.local([left + width * 0.5, top + height * 0.5]);
+                assert!(inside(click, x, y, w, h));
+            }
+        }
+    }
 }

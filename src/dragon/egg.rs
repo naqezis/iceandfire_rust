@@ -110,19 +110,24 @@ pub fn place(host: &mut dyn ServerHost, click: &BlockClick<'_>) -> bool {
     let face = click.hit.face;
     let at = [click.pos[0] + face[0], click.pos[1] + face[1], click.pos[2] + face[2]];
     let dimension = click.dimension.key().id();
-    if summon_egg(host, dimension, [at[0] as f64 + 0.5, at[1] as f64, at[2] as f64 + 0.5], colour as u8, click.player).is_none() {
+    let Some(player) = host.player(click.player) else { return false };
+    let Some(creative) = player.is_creative(&*host) else { return false };
+    let centre = [at[0] as f64 + 0.5, at[1] as f64, at[2] as f64 + 0.5];
+    let Some(id) = summon_egg(host, dimension, centre, colour as u8, click.player) else { return false };
+    if !creative && !host.living(player.entity()).is_some_and(|living| {
+        matches!(living.set_hand_item(host, click.hand, stack.clone().shrink(1)), Ok(true))
+    }) {
+        undo_spawn(host, id);
         return false;
     }
-    // The egg leaves the player's hand (`shrink(1)`); in creative the game gives the count back
-    // after `useOn` (`ServerPlayerGameMode.useItemOn`).
-    if let Some(player) = host.player(click.player)
-        && !player.is_creative(&*host).unwrap_or(false)
-        && let Some(living) = host.living(player.entity())
-    {
-        let rest = stack.clone().shrink(1);
-        let _ = living.set_hand_item(host, click.hand, rest);
-    }
     true
+}
+
+/// Roll back a new entity when the corresponding block, item or attachment write fails.
+pub(crate) fn undo_spawn(host: &mut dyn ServerHost, id: u32) {
+    if let Some(entity) = host.entity(id) {
+        let _ = entity.discard(host);
+    }
 }
 
 /// An egg of `colour` owned by `owner` (0 for none) at `at`: still, invulnerable, silent, kept.
@@ -134,12 +139,19 @@ pub fn summon_egg(host: &mut dyn ServerHost, dimension: &str, at: [f64; 3], colo
     nbt.insert("PersistenceRequired".into(), Tag::Byte(1));
     let egg = host.summon(dimension, EGG_TYPE, at, nbt)?;
     let data = EggData { ready: 1, colour: colour.min(11), age: 0, owner, warm: false };
-    let _ = EGG.set(host, Holder::Entity(egg), data);
+    if EGG.set(host, Holder::Entity(egg), data).is_err() {
+        undo_spawn(host, egg);
+        return None;
+    }
     Some(egg)
 }
 
-/// A tamed baby dragon of `kind`, `variant` and sex, owned by `owner` (0 for none), at `at`.
-pub fn summon_baby(host: &mut dyn ServerHost, dimension: &str, at: [f64; 3], kind: DragonKind, variant: u8, owner: u128, male: bool) {
+/// The first server tick rolls the hatchling's sex, independently of the nest location.
+pub fn summon_baby(host: &mut dyn ServerHost, dimension: &str, at: [f64; 3], kind: DragonKind, variant: u8, owner: u128) -> Option<u32> {
+    host.summon(dimension, kind.entity_type(), at, hatchling_nbt(variant, owner))
+}
+
+fn hatchling_nbt(variant: u8, owner: u128) -> Compound {
     let mut nbt = Compound::new();
     if owner != 0 {
         nbt.insert("Owner".into(), Tag::IntArray(uuid_ints(owner).to_vec()));
@@ -149,10 +161,9 @@ pub fn summon_baby(host: &mut dyn ServerHost, dimension: &str, at: [f64; 3], kin
         Tag::List(vec![
             Tag::String(format!("iaf_variant_{variant}").as_str().into()),
             Tag::String("iaf_age_0".into()),
-            Tag::String(format!("iaf_male_{}", male as u8).as_str().into()),
         ]),
     );
-    let _ = host.summon(dimension, kind.entity_type(), at, nbt);
+    nbt
 }
 
 /// One in 500 (`getRandom().nextInt(500) == 0`), from a small generator of its own.
@@ -205,12 +216,10 @@ pub fn tick(host: &mut dyn ServerHost, id: u32) {
         // In a water block (not a waterlogged one), one chance in 500 to freeze into the block.
         if let (Some(level), Some(pos)) = (entity.level(host), entity.block_position(host)) {
             let block = level.block_state(host, pos).and_then(|s| host.block_state_string(s)).unwrap_or_default();
-            if block.split('[').next() == Some("minecraft:water") && one_in_500() {
-                let dimension = level.dimension_id().to_string();
-                if crate::egg_in_ice::freeze(host, &dimension, pos, data.colour, data.owner) {
-                    let _ = entity.discard(host);
-                    return;
-                }
+            if block.split('[').next() == Some("minecraft:water") && one_in_500()
+                && crate::egg_in_ice::freeze(host, level, pos, data.colour, data.owner, entity)
+            {
+                return;
             }
         }
     }
@@ -218,7 +227,7 @@ pub fn tick(host: &mut dyn ServerHost, id: u32) {
     let changed = is_warm != data.warm;
     data.warm = is_warm;
     if is_warm {
-        data.age += 1;
+        data.age = data.age.saturating_add(1);
     }
     if data.age > HATCH_TICKS {
         hatch(host, entity, &data, kind, variant);
@@ -235,9 +244,11 @@ fn hatch(host: &mut dyn ServerHost, egg: EntityRef, data: &EggData, kind: Dragon
     let Some(level) = egg.level(host) else { return };
     let dimension = level.dimension_id();
     let at = [pos[0] as f64 + 0.5, pos[1] as f64 + 1.0, pos[2] as f64 + 0.5];
-    let _ = egg.discard(host);
-    let male = (data.age ^ (pos[0] * 31 + pos[2])) & 1 == 0;
-    summon_baby(host, &dimension, at, kind, variant, data.owner, male);
+    let Some(id) = summon_baby(host, dimension, at, kind, variant, data.owner) else { return };
+    if !egg.discard(host) {
+        undo_spawn(host, id);
+        return;
+    }
     let at_egg = [pos[0] as f64 + 0.5, pos[1] as f64 + 0.5, pos[2] as f64 + 0.5];
     match kind {
         DragonKind::Lightning => {
@@ -260,10 +271,12 @@ pub fn break_egg(host: &mut dyn ServerHost, id: u32) {
         && let Ok(id) = Identifier::parse(&item)
         && let Some(key) = host.item_key(&id)
         && let Some(stack) = ItemStack::new(key, 1)
+        && let Ok(Some(drop)) = level.spawn_item(host, pos[0], pos[1] + 0.2, pos[2], stack, 10)
     {
-        let _ = level.spawn_item(host, pos[0], pos[1] + 0.2, pos[2], stack, 10);
+        if !entity.discard(host) {
+            let _ = drop.discard(host);
+        }
     }
-    let _ = entity.discard(host);
 }
 
 // ---- drawing ----------------------------------------------------------------------------------
@@ -283,3 +296,20 @@ pub static EGG_POSE: [crate::tabula::Pose; 4] = [
     [0.0, -0.9, 0.0, 0.0, 0.0, 0.0],
     [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hatchlings_keep_their_variant_and_owner_but_roll_their_own_sex() {
+        let owner = 0xf0f0_1234_5678_9000_aabb_ccdd_eeff_1122;
+        let nbt = hatchling_nbt(3, owner);
+        assert_eq!(nbt.get(&"Owner".into()), Some(&Tag::IntArray(uuid_ints(owner).to_vec())));
+        let Some(Tag::List(tags)) = nbt.get(&"Tags".into()) else { panic!("missing hatchling tags") };
+        assert!(tags.contains(&Tag::String("iaf_age_0".into())));
+        assert!(tags.contains(&Tag::String("iaf_variant_3".into())));
+        assert!(!tags.iter().any(|t| matches!(t, Tag::String(s) if s.to_string().is_ok_and(|s| s.starts_with("iaf_male_")))));
+        assert!(!hatchling_nbt(0, 0).contains_key(&"Owner".into()));
+    }
+}

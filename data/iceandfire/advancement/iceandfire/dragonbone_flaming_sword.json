@@ -1,0 +1,35 @@
+{
+  "parent": "iceandfire:iceandfire/dragonbone_tool",
+  "criteria": {
+    "obtained": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "iceandfire:dragonbone_sword_fire",
+              "iceandfire:dragonbone_sword_ice",
+              "iceandfire:dragonbone_sword_lightning"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "iceandfire:dragonbone_sword_fire"
+    },
+    "title": {
+      "translate": "advancements.iceandfire.dragonbone_sword_fire.title"
+    },
+    "description": {
+      "translate": "advancements.iceandfire.dragonbone_sword_fire.description"
+    }
+  },
+  "requirements": [
+    [
+      "obtained"
+    ]
+  ]
+}

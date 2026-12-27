@@ -32,8 +32,9 @@ pub const PICK_SCALE: f64 = 2.0;
 const SPEED: f64 = 0.3;
 /// `hippocampusSwimSpeedMod`.
 const SWIM_SPEED: f64 = 1.0;
-const KELP: &str = "minecraft:kelp";
-const PRISMARINE: &str = "minecraft:prismarine_crystals";
+static HEAL: super::FoodTag = super::FoodTag::new("iceandfire:heal_hippocampus");
+static BREED: super::FoodTag = super::FoodTag::new("iceandfire:breed_hippocampus");
+static TEMPT: super::FoodTag = super::FoodTag::new("iceandfire:tempt_hippocampus");
 /// `ANIMATION_SPEAK`, in [`CreatureData::anim`]'s low bits.
 const SPEAK: u8 = 1;
 
@@ -641,7 +642,7 @@ fn tempter(host: &mut dyn ServerHost, entity: EntityRef, pos: [f64; 3]) -> Optio
         let Some(l) = host.living(e) else { continue };
         let holds = [Hand::Main, Hand::Off]
             .iter()
-            .any(|h| l.hand_item(&*host, *h).is_some_and(|s| matches!(s.item().id(&*host).as_str(), KELP | PRISMARINE)));
+            .any(|h| TEMPT.matches(host, l.hand_item(&*host, *h).as_ref()));
         if holds {
             best = Some((d, e));
         }
@@ -752,7 +753,8 @@ pub fn interact(host: &mut dyn ServerHost, id: u32, stack_in_hand: Option<&ItemS
     let mut brain = BRAINS.lock().unwrap_or_else(|p| p.into_inner()).remove(&id).unwrap_or_default();
     let mut result = InteractionResult::Consume;
     let (age, forced) = ages(host, entity);
-    if item == PRISMARINE && age == 0 && brain.love == 0 {
+    let breeding_food = BREED.matches(host, stack_in_hand);
+    if breeding_food && age == 0 && brain.love == 0 {
         data.set(flag::SITTING, false);
         brain.love = 600;
         brain.love_cause = player.uuid();
@@ -760,7 +762,7 @@ pub fn interact(host: &mut dyn ServerHost, id: u32, stack_in_hand: Option<&ItemS
         particles(host, entity, 0, 7, None);
         use_one(host);
         result = InteractionResult::Success;
-    } else if item == KELP {
+    } else if HEAL.matches(host, stack_in_hand) {
         let _ = living.heal(host, 5.0);
         sound(host, entity, "minecraft:entity.generic.eat", 1.0, 1.0);
         use_one(host);
@@ -768,6 +770,7 @@ pub fn interact(host: &mut dyn ServerHost, id: u32, stack_in_hand: Option<&ItemS
             let mut nbt = Compound::new();
             nbt.insert("Owner".into(), Tag::IntArray(crate::dragon::egg::uuid_ints(player.uuid()).to_vec()));
             merge(host, entity, living, nbt);
+            super::award_taming(host, living, player.uuid(), "hippocampus");
             particles(host, entity, 0, 6, None);
         }
         result = InteractionResult::Success;
@@ -784,7 +787,7 @@ pub fn interact(host: &mut dyn ServerHost, id: u32, stack_in_hand: Option<&ItemS
         data.set(flag::SITTING, false);
         let _ = pe.start_riding(host, entity, true);
         result = InteractionResult::Success;
-    } else if item == PRISMARINE && age < 0 {
+    } else if breeding_food && age < 0 {
         // `ageUp(getSpeedUpSecondsWhenFeeding(-age), true)`, with its green sparks.
         let seconds = ((-age / 20) as f32 * 0.1) as i32;
         let grown = (age + seconds * 20).min(0);

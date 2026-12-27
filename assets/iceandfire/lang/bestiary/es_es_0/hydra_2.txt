@@ -7,7 +7,7 @@ El colmillo de hidra es un objeto
 valioso que se puede utilizar para
 crear flechas venenosas especiales.
 
-<recipe><iceandfire:hydra_arrow 0 minecraft:air 0 iceandfire:hydra_fang 0 minecraft:air 0 minecraft:air 0 minecraft:stick 0 minecraft:air 0 minecraft:air 0 minecraft:waterlily 0 minecraft:air 0 0 75 1>
+<recipe><iceandfire:hydra_arrow 0 minecraft:air 0 iceandfire:hydra_fang 0 minecraft:air 0 minecraft:air 0 minecraft:stick 0 minecraft:air 0 minecraft:air 0 minecraft:lily_pad 0 minecraft:air 0 0 75 1>
 
 
 

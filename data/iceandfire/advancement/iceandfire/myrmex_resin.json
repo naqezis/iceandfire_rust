@@ -1,0 +1,31 @@
+{
+  "parent": "iceandfire:iceandfire/kill_myrmex",
+  "criteria": {
+    "obtained": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "iceandfire:myrmex_desert_resin"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "iceandfire:myrmex_desert_resin"
+    },
+    "title": {
+      "translate": "advancements.iceandfire.myrmex_resin.title"
+    },
+    "description": {
+      "translate": "advancements.iceandfire.myrmex_resin.description"
+    }
+  },
+  "requirements": [
+    [
+      "obtained"
+    ]
+  ]
+}

@@ -10,7 +10,7 @@
 //! takes every goal of its kind). Until then its template's goals stay on, which matters only for
 //! its first tick.
 use mod_api::{GoalSpec, MobRef, ServerHost};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
@@ -58,42 +58,71 @@ impl Plan {
     }
 }
 
-/// The plans waiting for their creature's first tick, by entity id.
-static PENDING: LazyLock<Mutex<HashMap<u32, Plan>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
-/// The creatures whose plan is due at the end of this tick.
-static DUE: LazyLock<Mutex<Vec<u32>>> = LazyLock::new(|| Mutex::new(Vec::new()));
-static TICKS: AtomicU32 = AtomicU32::new(0);
-
-/// A creature joined: its goals change after its first tick.
-pub fn on_first_tick(id: u32, plan: Plan) {
-    PENDING.lock().unwrap_or_else(|p| p.into_inner()).insert(id, plan);
+struct Pending {
+    plan: Plan,
+    queued: bool,
 }
 
-/// A creature's tick begins (`entity_tick_pre`): a plan waiting for it is due at the tick's end.
-pub fn ticked(id: u32) {
-    if PENDING.lock().unwrap_or_else(|p| p.into_inner()).contains_key(&id) {
-        let mut due = DUE.lock().unwrap_or_else(|p| p.into_inner());
-        if !due.contains(&id) {
-            due.push(id);
+#[derive(Default)]
+struct Plans {
+    waiting: HashMap<u32, Pending>,
+    due: VecDeque<u32>,
+}
+
+impl Plans {
+    fn register(&mut self, id: u32, plan: Plan) {
+        // A replacement for a queued plan keeps its original place in the queue.
+        match self.waiting.entry(id) {
+            std::collections::hash_map::Entry::Occupied(mut entry) => entry.get_mut().plan = plan,
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                entry.insert(Pending { plan, queued: false });
+            }
+        }
+    }
+
+    fn ticked(&mut self, id: u32) {
+        if let Some(pending) = self.waiting.get_mut(&id)
+            && !pending.queued
+        {
+            self.due.push_back(id);
+            pending.queued = true;
+        }
+    }
+
+    fn next(&mut self) -> Option<(u32, Plan)> {
+        let id = self.due.pop_front()?;
+        self.waiting.remove(&id).map(|p| (id, p.plan))
+    }
+
+    fn forget(&mut self, gone: &[u32]) {
+        for id in gone {
+            self.waiting.remove(id);
+        }
+        if !gone.is_empty() {
+            self.due.retain(|id| self.waiting.contains_key(id));
         }
     }
 }
 
-/// At the end of each server tick, before anything else changes goals: the due plans are put on,
-/// in the order their creatures first ticked, for at most [`BUDGET`]. Now and then the plans of
-/// creatures gone without a tick are dropped.
+static PLANS: LazyLock<Mutex<Plans>> = LazyLock::new(|| Mutex::new(Plans::default()));
+static TICKS: AtomicU32 = AtomicU32::new(0);
+
+/// A creature joined: its goals change after its first tick.
+pub fn on_first_tick(id: u32, plan: Plan) {
+    PLANS.lock().unwrap_or_else(|p| p.into_inner()).register(id, plan);
+}
+
+pub fn ticked(id: u32) {
+    PLANS.lock().unwrap_or_else(|p| p.into_inner()).ticked(id);
+}
+
+/// Drain first ticks in order within the budget. Never hold the lock during a host call.
 pub fn tick_end(host: &mut dyn ServerHost) {
     let start = Instant::now();
     loop {
-        let next = {
-            let mut due = DUE.lock().unwrap_or_else(|p| p.into_inner());
-            if due.is_empty() { None } else { Some(due.remove(0)) }
-        };
-        let Some(id) = next else { break };
-        let plan = PENDING.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
-        if let Some(plan) = plan
-            && let Some(mob) = host.entity(id).and_then(|e| host.mob(e))
-        {
+        let next = PLANS.lock().unwrap_or_else(|p| p.into_inner()).next();
+        let Some((id, plan)) = next else { break };
+        if let Some(mob) = host.entity(id).and_then(|e| host.mob(e)) {
             apply(host, mob, &plan);
         }
         if start.elapsed() >= BUDGET {
@@ -101,20 +130,52 @@ pub fn tick_end(host: &mut dyn ServerHost) {
         }
     }
     if TICKS.fetch_add(1, Ordering::Relaxed) % 1200 == 0 {
-        let ids: Vec<u32> = PENDING.lock().unwrap_or_else(|p| p.into_inner()).keys().copied().collect();
+        let ids: Vec<u32> = PLANS.lock().unwrap_or_else(|p| p.into_inner()).waiting.keys().copied().collect();
         let gone: Vec<u32> = ids.into_iter().filter(|id| host.entity(*id).is_none()).collect();
-        let mut pending = PENDING.lock().unwrap_or_else(|p| p.into_inner());
-        for id in gone {
-            pending.remove(&id);
-        }
+        PLANS.lock().unwrap_or_else(|p| p.into_inner()).forget(&gone);
     }
 }
 
-/// The world closed: no plan waits any more (a later world's entities may come back with the
-/// same ids).
 pub fn forget_all() {
-    PENDING.lock().unwrap_or_else(|p| p.into_inner()).clear();
-    DUE.lock().unwrap_or_else(|p| p.into_inner()).clear();
+    *PLANS.lock().unwrap_or_else(|p| p.into_inner()) = Plans::default();
+    TICKS.store(0, Ordering::Relaxed);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deferred_plans_run_once_in_tick_order_even_if_replaced() {
+        let mut plans = Plans::default();
+        for id in [1, 2, 3] {
+            plans.register(id, Plan::removing(&[], &[]));
+        }
+        for id in [3, 2, 3, 4] {
+            plans.ticked(id);
+        }
+        assert_eq!(plans.next().unwrap().0, 3);
+        plans.register(2, Plan::removing(&["changed"], &[]));
+        plans.ticked(1);
+        plans.ticked(2);
+        let (id, plan) = plans.next().unwrap();
+        assert_eq!(id, 2);
+        assert!(matches!(plan.goals, Side::Remove(["changed"])));
+        assert_eq!(plans.next().unwrap().0, 1);
+        assert!(plans.next().is_none());
+    }
+
+    #[test]
+    fn a_reused_id_waits_for_its_own_tick() {
+        let mut plans = Plans::default();
+        plans.register(7, Plan::removing(&[], &[]));
+        plans.ticked(7);
+        plans.forget(&[7]);
+        plans.register(7, Plan::removing(&[], &[]));
+        assert!(plans.next().is_none());
+        plans.ticked(7);
+        assert_eq!(plans.next().unwrap().0, 7);
+    }
 }
 
 /// Puts `plan` on `mob` now (outside its tick): each kind of goal taken off once, then the

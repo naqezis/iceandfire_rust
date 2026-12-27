@@ -1,0 +1,33 @@
+{
+  "parent": "iceandfire:iceandfire/bestiary",
+  "criteria": {
+    "killed": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "iceandfire:hydra"
+          }
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "iceandfire:hydra_fang"
+    },
+    "title": {
+      "translate": "advancements.iceandfire.kill_hydra.title"
+    },
+    "description": {
+      "translate": "advancements.iceandfire.kill_hydra.description"
+    }
+  },
+  "requirements": [
+    [
+      "killed"
+    ]
+  ]
+}

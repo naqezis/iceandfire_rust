@@ -1,0 +1,33 @@
+{
+  "parent": "iceandfire:iceandfire/bestiary",
+  "criteria": {
+    "tamed": {
+      "trigger": "minecraft:tame_animal",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "iceandfire:hippocampus"
+          }
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "iceandfire:hippocampus_fin"
+    },
+    "title": {
+      "translate": "advancements.iceandfire.tame_hippocampus.title"
+    },
+    "description": {
+      "translate": "advancements.iceandfire.tame_hippocampus.description"
+    }
+  },
+  "requirements": [
+    [
+      "tamed"
+    ]
+  ]
+}

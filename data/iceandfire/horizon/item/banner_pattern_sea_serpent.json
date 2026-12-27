@@ -1,0 +1,13 @@
+{
+  "template": "minecraft:creeper_banner_pattern",
+  "components": {
+    "minecraft:provides_banner_patterns": "#iceandfire:pattern_item/sea_serpent",
+    "minecraft:lore": [
+      {
+        "translate": "item.iceandfire.banner_pattern_sea_serpent.desc",
+        "color": "gray",
+        "italic": false
+      }
+    ]
+  }
+}

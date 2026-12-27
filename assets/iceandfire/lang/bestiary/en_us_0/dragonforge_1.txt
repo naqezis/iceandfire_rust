@@ -23,7 +23,7 @@ Layer 1
 <block><iceandfire:dragonforge_fire_brick 0 48 74 1>
 <block><iceandfire:dragonforge_fire_brick 0 56 78 1>
 <block><iceandfire:dragonforge_fire_brick 0 32 74 1>
-<block><iceandfire:dragonforge_fire_core 0 40 78 1>
+<block><iceandfire:dragonforge_fire_core_disabled 0 40 78 1>
 <block><iceandfire:dragonforge_fire_brick 0 48 82 1>
 <block><iceandfire:dragonforge_fire_brick 0 24 78 1>
 <block><iceandfire:dragonforge_fire_input 0 32 82 1>

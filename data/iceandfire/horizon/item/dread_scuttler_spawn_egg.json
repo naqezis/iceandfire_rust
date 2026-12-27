@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:wolf_spawn_egg",
+  "components": {
+    "minecraft:entity_data": {
+      "id": "iceandfire:dread_scuttler"
+    },
+    "minecraft:item_name": {
+      "translate": "item.iceandfire.spawn_egg_dread_scuttler"
+    }
+  }
+}

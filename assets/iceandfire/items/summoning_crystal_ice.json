@@ -1,6 +1,19 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "iceandfire:item/summoning_crystal_ice"
+    "type": "minecraft:select",
+    "property": "iceandfire_rust:dragon_binding",
+    "cases": [
+      {
+        "when": "bound",
+        "model": {
+          "type": "minecraft:model",
+          "model": "iceandfire:item/summoning_crystal_ice_active"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "iceandfire:item/summoning_crystal_ice"
+    }
   }
 }

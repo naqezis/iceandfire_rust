@@ -1,0 +1,16 @@
+{
+  "horizon:add_to": "minecraft:village/snowy/houses",
+  "elements": [
+    {
+      "weight": 5,
+      "element": {
+        "element_type": "minecraft:legacy_single_pool_element",
+        "location": "iceandfire:village/snowy_scriber_1",
+        "processors": {
+          "processors": []
+        },
+        "projection": "rigid"
+      }
+    }
+  ]
+}

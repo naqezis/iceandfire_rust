@@ -1,0 +1,24 @@
+{
+  "parent": "iceandfire:iceandfire/kill_sea_serpent",
+  "criteria": {
+    "hit_with_tide_trident": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "iceandfire:tide_trident"
+    },
+    "title": {
+      "translate": "advancements.iceandfire.tide_trident.title"
+    },
+    "description": {
+      "translate": "advancements.iceandfire.tide_trident.description"
+    }
+  },
+  "requirements": [
+    [
+      "hit_with_tide_trident"
+    ]
+  ]
+}

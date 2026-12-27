@@ -1,0 +1,33 @@
+{
+  "parent": "iceandfire:iceandfire/rotten_egg",
+  "criteria": {
+    "tamed": {
+      "trigger": "minecraft:tame_animal",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "iceandfire:cockatrice"
+          }
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "iceandfire:cockatrice_eye"
+    },
+    "title": {
+      "translate": "advancements.iceandfire.tame_cockatrice.title"
+    },
+    "description": {
+      "translate": "advancements.iceandfire.tame_cockatrice.description"
+    }
+  },
+  "requirements": [
+    [
+      "tamed"
+    ]
+  ]
+}

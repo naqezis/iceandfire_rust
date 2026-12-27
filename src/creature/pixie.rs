@@ -24,6 +24,8 @@ pub const TYPE: &str = "iceandfire:pixie";
 /// `sized(0.4F, 0.8F)`, its eyes at 0.85 of its height.
 pub const SIZE: [f32; 3] = [0.4, 0.8, 0.8 * 0.85];
 const MAX_HEALTH: f32 = 10.0;
+static HEAL: super::FoodTag = super::FoodTag::new("iceandfire:heal_pixie");
+static TAME: super::FoodTag = super::FoodTag::new("iceandfire:tame_pixie");
 /// `STEAL_COOLDOWN`.
 const STEAL_COOLDOWN: i64 = 3000;
 const JAR_EMPTY: &str = "iceandfire:pixie_jar_empty";
@@ -474,8 +476,8 @@ fn goals(
                 continue;
             }
             let Some(stack) = host.item_entity(e).and_then(|i| i.stack(&*host)) else { continue };
-            let item = stack.item().id(&*host);
-            if !((item == "minecraft:cake" && !tame) || (item == "minecraft:sugar" && tame && hurt)) {
+            let wanted = if tame { hurt && HEAL.matches(host, Some(&stack)) } else { TAME.matches(host, Some(&stack)) };
+            if !wanted {
                 continue;
             }
             let Some(p) = e.position(&*host) else { continue };
@@ -648,12 +650,15 @@ fn near_ground(host: &dyn ServerHost, level: LevelRef, x: f64, z: f64, pos: [f64
 fn take(host: &mut dyn ServerHost, entity: EntityRef, living: LivingRef, item: EntityRef) {
     let Some(ie) = host.item_entity(item) else { return };
     let Some(stack) = ie.stack(&*host) else { return };
-    let id = stack.item().id(&*host);
-    if id == "minecraft:sugar" && living.health(&*host).unwrap_or(MAX_HEALTH) < MAX_HEALTH {
+    let tame = living.owner(host).is_some();
+    let food = if tame { &HEAL } else { &TAME };
+    let thrower = ie.owner(host);
+    if !food.matches(host, Some(&stack)) || !item.discard(host) {
+        return;
+    }
+    if tame {
         let _ = living.heal(host, 5.0);
-    } else if id == "minecraft:cake"
-        && living.owner(&*host).is_none()
-        && let Some(thrower) = ie.owner(&*host)
+    } else if let Some(thrower) = thrower
         && kind_of(&*host, thrower) == "minecraft:player"
         && let Some(uuid) = thrower.uuid(host)
     {
@@ -662,9 +667,9 @@ fn take(host: &mut dyn ServerHost, entity: EntityRef, living: LivingRef, item: E
         let mut nbt = Compound::new();
         nbt.insert("Owner".into(), Tag::IntArray(crate::dragon::egg::uuid_ints(uuid).to_vec()));
         merge(host, entity, living, nbt);
+        super::award_taming(host, living, uuid, "pixie");
     }
     set_held(host, living, stack.shrink(1));
-    let _ = item.discard(host);
     sound(host, entity, "iceandfire:pixie_taunt");
 }
 
@@ -803,7 +808,7 @@ pub fn interact(host: &mut dyn ServerHost, id: u32, stack: Option<&ItemStack>, h
     let creative = player.is_creative(&*host).unwrap_or(false);
     if owner.is_some() && owner == me {
         let pl = host.living(pe)?;
-        if item == "minecraft:sugar" && living.health(&*host).unwrap_or(MAX_HEALTH) < MAX_HEALTH {
+        if HEAL.matches(host, stack) && living.health(&*host).unwrap_or(MAX_HEALTH) < MAX_HEALTH {
             let _ = living.heal(host, 5.0);
             if !creative {
                 let _ = pl.set_hand_item(host, hand, stack.and_then(|s| s.clone().shrink(1)));

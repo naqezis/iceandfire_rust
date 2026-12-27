@@ -5,9 +5,10 @@
 //! the server only. The register of a dimension is read from the world's mod data the first time
 //! it is wanted and written back when that level saves (`iceandfire_myrmex` in the original's
 //! saved data); the aggressors are kept in memory only, as the original saves none.
-use mod_api::{ConfigPath, LevelRef, ServerHost, Text};
+use mod_api::{ConfigFileError, ConfigPath, LevelRef, ServerHost, Text};
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
 
 /// `RoomType` as the hive keeps its rooms: food rooms, nurseries and the rest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -135,18 +136,19 @@ struct Register {
     hives: Vec<Hive>,
     loaded: bool,
     dirty: bool,
+    retry_after: Option<Instant>,
 }
 
 static REGISTERS: LazyLock<Mutex<HashMap<String, Register>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Hives the world generator built (on its own threads), waiting for the next look at their
 /// dimension's register.
-static PENDING: LazyLock<Mutex<Vec<(String, Hive)>>> = LazyLock::new(|| Mutex::new(Vec::new()));
+static PENDING: LazyLock<Mutex<HashMap<String, Vec<Hive>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// `MyrmexWorldData.addHive` from the world generator: the hive joins its register at the next
 /// look at it.
 pub fn add_later(dimension: &str, hive: Hive) {
-    PENDING.lock().unwrap_or_else(|p| p.into_inner()).push((dimension.to_string(), hive));
+    PENDING.lock().unwrap_or_else(|p| p.into_inner()).entry(dimension.to_string()).or_default().push(hive);
 }
 
 /// `getNearestHive(pos, radius) != null` for the world generator, without a host: the hives of
@@ -157,13 +159,12 @@ pub fn near_any(dimension: &str, pos: [i32; 3], radius: i32, except: u128) -> bo
         let reach = (radius + h.radius) as i64;
         h.uuid != except && d <= reach * reach
     };
-    {
-        let regs = REGISTERS.lock().unwrap_or_else(|p| p.into_inner());
-        if regs.get(dimension).is_some_and(|reg| reg.loaded && reg.hives.iter().any(near)) {
-            return true;
-        }
+    // Keep the same lock order as `with` so a hive cannot move between the two checks.
+    let regs = REGISTERS.lock().unwrap_or_else(|p| p.into_inner());
+    if regs.get(dimension).is_some_and(|reg| reg.loaded && reg.hives.iter().any(near)) {
+        return true;
     }
-    PENDING.lock().unwrap_or_else(|p| p.into_inner()).iter().any(|(d, h)| d == dimension && near(h))
+    PENDING.lock().unwrap_or_else(|p| p.into_inner()).get(dimension).is_some_and(|hives| hives.iter().any(near))
 }
 
 /// Reads `dimension`'s register now if it hasn't been (so the world generator sees its hives).
@@ -175,15 +176,19 @@ fn name_of(dimension: &str) -> String {
     dimension.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' }).collect()
 }
 
-fn file_of(dimension: &str) -> Option<ConfigPath> {
-    ConfigPath::new(&format!("myrmex/{}.txt", name_of(dimension))).ok()
+fn file_of(dimension: &str) -> Result<ConfigPath, ConfigFileError> {
+    ConfigPath::new(&format!("myrmex/{}.txt", name_of(dimension)))
 }
 
 /// The register a build from before the mod's id became `iceandfire_rust` kept, in the save's
 /// `horizon-mod-data/iceandfire/`: read once when the new one is missing, and left where it is.
-fn old_register(host: &dyn ServerHost, dimension: &str) -> Option<Vec<u8>> {
-    let path = host.world_dir()?.join("horizon-mod-data").join("iceandfire").join("myrmex").join(format!("{}.txt", name_of(dimension)));
-    std::fs::read(path).ok()
+fn old_register(host: &dyn ServerHost, dimension: &str) -> Result<Vec<u8>, ConfigFileError> {
+    let path = host.world_dir().ok_or(ConfigFileError::NoWorld)?
+        .join("horizon-mod-data").join("iceandfire").join("myrmex").join(format!("{}.txt", name_of(dimension)));
+    std::fs::read(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => ConfigFileError::NotFound,
+        _ => ConfigFileError::Io(e.to_string()),
+    })
 }
 
 fn hex(u: u128) -> String {
@@ -314,58 +319,99 @@ fn read_text(text: &str) -> Vec<Hive> {
     hives
 }
 
-/// The register of `dimension`, read from the world's mod data the first time.
-fn with<R>(host: &mut dyn ServerHost, dimension: &str, f: impl FnOnce(&mut Register) -> R) -> R {
-    let mut regs = REGISTERS.lock().unwrap_or_else(|p| p.into_inner());
-    let reg = regs.entry(dimension.to_string()).or_default();
-    if !reg.loaded {
-        reg.loaded = true;
-        if let Some(path) = file_of(dimension)
-            && let Ok(bytes) = host.world_data_files().read(&path)
-        {
-            reg.hives = read_text(&String::from_utf8_lossy(&bytes));
-        } else if let Some(bytes) = old_register(&*host, dimension) {
-            reg.hives = read_text(&String::from_utf8_lossy(&bytes));
-            reg.dirty = true;
+impl Register {
+    fn load(
+        &mut self,
+        current: Result<Vec<u8>, ConfigFileError>,
+        legacy: impl FnOnce() -> Result<Vec<u8>, ConfigFileError>,
+    ) -> Result<(), ConfigFileError> {
+        let (bytes, migrated) = match current {
+            Ok(bytes) => (Some(bytes), false),
+            Err(ConfigFileError::NotFound) => match legacy() {
+                Ok(bytes) => (Some(bytes), true),
+                Err(ConfigFileError::NotFound) => (None, false),
+                Err(e) => return Err(e),
+            },
+            Err(e) => return Err(e),
+        };
+        if let Some(bytes) = bytes {
+            let text = std::str::from_utf8(&bytes).map_err(|e| ConfigFileError::Io(e.to_string()))?;
+            if text.lines().next() != Some("iceandfire myrmex 1") {
+                return Err(ConfigFileError::Io("unrecognized colony register".into()));
+            }
+            self.hives = read_text(text);
         }
+        self.loaded = true;
+        self.dirty = migrated;
+        self.retry_after = None;
+        Ok(())
     }
-    {
-        let mut pending = PENDING.lock().unwrap_or_else(|p| p.into_inner());
-        let mut i = 0;
-        while i < pending.len() {
-            if pending[i].0 == dimension {
-                let (_, h) = pending.remove(i);
-                if !reg.hives.iter().any(|x| x.uuid == h.uuid) {
-                    reg.hives.push(h);
-                    reg.dirty = true;
-                }
-            } else {
-                i += 1;
+
+    fn merge(&mut self, pending: Vec<Hive>) {
+        for h in pending {
+            if !self.hives.iter().any(|x| x.uuid == h.uuid) {
+                self.hives.push(h);
+                self.dirty = true;
             }
         }
+    }
+
+    fn flush(&mut self, write: impl FnOnce(&[u8]) -> Result<(), ConfigFileError>) -> Result<(), ConfigFileError> {
+        if self.loaded && self.dirty {
+            write(write_text(&self.hives).as_bytes())?;
+            self.dirty = false;
+        }
+        Ok(())
+    }
+}
+
+/// Keep queued hives intact if storage is temporarily unavailable. A read failure
+/// must never turn a populated save into an empty register on the next write.
+fn with<R: Default>(host: &dyn ServerHost, dimension: &str, f: impl FnOnce(&mut Register) -> R) -> R {
+    let mut regs = REGISTERS.lock().unwrap_or_else(|p| p.into_inner());
+    let reg = match regs.get_mut(dimension) {
+        Some(reg) => reg,
+        None => regs.entry(dimension.to_string()).or_default(),
+    };
+    if !reg.loaded {
+        if reg.retry_after.is_some_and(|t| Instant::now() < t) {
+            return R::default();
+        }
+        let current = file_of(dimension).and_then(|path| host.world_data_files().read(&path));
+        if let Err(e) = reg.load(current, || old_register(host, dimension)) {
+            eprintln!("Ice and Fire could not load Myrmex colonies in {dimension}: {e}");
+            reg.retry_after = Some(Instant::now() + Duration::from_secs(5));
+            return R::default();
+        }
+    }
+    let pending = PENDING.lock().unwrap_or_else(|p| p.into_inner()).remove(dimension);
+    if let Some(hives) = pending {
+        reg.merge(hives);
     }
     f(reg)
 }
 
-/// A level saved: its register goes to the world's mod data if it changed.
+/// Merge hives generated since the last tick, even on the first save.
 pub fn save(host: &mut dyn ServerHost, dimension: &str) {
-    let text = {
+    {
         let mut regs = REGISTERS.lock().unwrap_or_else(|p| p.into_inner());
-        let Some(reg) = regs.get_mut(dimension) else { return };
-        if !reg.loaded || !reg.dirty {
+        if let Some(reg) = regs.get_mut(dimension) {
+            reg.retry_after = None;
+        } else if !PENDING.lock().unwrap_or_else(|p| p.into_inner()).contains_key(dimension) {
             return;
         }
-        reg.dirty = false;
-        write_text(&reg.hives)
-    };
-    if let Some(path) = file_of(dimension) {
-        let _ = host.world_data_files().write(&path, text.as_bytes());
     }
+    with(host, dimension, |reg| {
+        if let Err(e) = reg.flush(|bytes| host.world_data_files().write(&file_of(dimension)?, bytes)) {
+            eprintln!("Ice and Fire could not save Myrmex colonies in {dimension}: {e}");
+        }
+    });
 }
 
-/// Every register, written now (the server stops).
+/// A freshly generated dimension may only have pending hives when the server stops.
 pub fn save_all(host: &mut dyn ServerHost) {
-    let dims: Vec<String> = REGISTERS.lock().unwrap_or_else(|p| p.into_inner()).keys().cloned().collect();
+    let mut dims: std::collections::HashSet<String> = REGISTERS.lock().unwrap_or_else(|p| p.into_inner()).keys().cloned().collect();
+    dims.extend(PENDING.lock().unwrap_or_else(|p| p.into_inner()).keys().cloned());
     for d in dims {
         save(host, &d);
     }
@@ -380,15 +426,18 @@ pub fn forget_all() {
 
 /// `MyrmexWorldData.addHive`.
 pub fn add(host: &mut dyn ServerHost, dimension: &str, hive: Hive) {
-    with(host, dimension, |reg| {
-        reg.hives.push(hive);
-        reg.dirty = true;
-    });
+    add_later(dimension, hive);
+    ensure_loaded(host, dimension);
 }
 
 /// Reads hive `uuid` (`getHiveFromUUID`).
 pub fn get(host: &mut dyn ServerHost, dimension: &str, uuid: u128) -> Option<Hive> {
     with(host, dimension, |reg| reg.hives.iter().find(|h| h.uuid == uuid).cloned())
+}
+
+/// Read a player's current standing without copying membership or room lists.
+pub fn reputation(host: &dyn ServerHost, dimension: &str, uuid: u128, player: u128) -> Option<i32> {
+    with(host, dimension, |reg| reg.hives.iter().find(|h| h.uuid == uuid).map(|h| h.reputation_of(player)))
 }
 
 /// Changes hive `uuid`; the answer is `f`'s, None for no such hive.
@@ -523,4 +572,40 @@ pub fn nearest_target_player(host: &mut dyn ServerHost, level: LevelRef, hive: u
         }
     }
     best.map(|(_, p)| p)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pending_and_legacy_hives_survive_a_failed_save() {
+        let mut old = Hive::new(1, [7, 8, 9], 12);
+        old.add_member(45);
+        let mut reg = Register::default();
+        reg.load(Err(ConfigFileError::NotFound), || Ok(write_text(&[old]).into_bytes())).unwrap();
+        assert!(reg.dirty);
+        reg.merge(vec![Hive::new(1, [0; 3], 0), Hive::new(2, [3; 3], 4)]);
+        assert!(reg.flush(|_| Err(ConfigFileError::TooLarge)).is_err());
+        let mut saved = Vec::new();
+        reg.flush(|bytes| { saved.extend_from_slice(bytes); Ok(()) }).unwrap();
+        reg.flush(|_| panic!("unchanged register was rewritten")).unwrap();
+
+        let mut reopened = Register::default();
+        reopened.load(Ok(saved), || panic!("legacy data replaced a current save")).unwrap();
+        assert_eq!(reopened.hives.len(), 2);
+        assert_eq!(reopened.hives[0].members, [45]);
+        assert_eq!(reopened.hives[0].center, [7, 8, 9]);
+        assert_eq!(reopened.hives[1].uuid, 2);
+    }
+
+    #[test]
+    fn unreadable_register_is_neither_migrated_nor_overwritten() {
+        let mut reg = Register::default();
+        for current in [Err(ConfigFileError::TooLarge), Ok(b"iceandfire myrmex 2\n".to_vec())] {
+            assert!(reg.load(current, || panic!("unexpected legacy fallback")).is_err());
+            assert!(!reg.loaded);
+            reg.flush(|_| panic!("unreadable register was overwritten")).unwrap();
+        }
+    }
 }

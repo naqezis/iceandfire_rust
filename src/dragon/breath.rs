@@ -28,26 +28,12 @@ fn rand() -> f64 {
 }
 
 /// `IDragonProof`: what no dragon's breath changes.
-const DRAGON_PROOF: [&str; 10] = [
-    "iceandfire:dragon_bone_block",
-    "iceandfire:dragon_bone_block_wall",
-    "iceandfire:dreadwood_log",
-    "iceandfire:dreadwood_planks_lock",
-    "iceandfire:dread_stone_face",
-    "iceandfire:dragonforge_fire_brick",
-    "iceandfire:dragonforge_ice_brick",
-    "iceandfire:dragonforge_lightning_brick",
-    "iceandfire:dragonforge_fire_input",
-    "iceandfire:dragonforge_ice_input",
-];
-
 fn dragon_proof(name: &str) -> bool {
-    DRAGON_PROOF.contains(&name)
+    matches!(name, "iceandfire:dragon_bone_block" | "iceandfire:dragon_bone_wall")
         || name.starts_with("iceandfire:dragonforge_")
         || name.starts_with("iceandfire:dragonscale_")
         || name.starts_with("iceandfire:dread_stone")
         || name.starts_with("iceandfire:dreadwood")
-        || name == "iceandfire:dragon_lightning_input"
 }
 
 fn state_at(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Option<(mod_api::BlockState, String)> {
@@ -132,11 +118,11 @@ fn attack_block(host: &mut dyn ServerHost, level: LevelRef, kind: DragonKind, po
 /// [`attack_block`] for the block that was at `pos` as `state` (`text` its state string), read before
 /// something else changed it (`destroyAreaCharge` hands it the state it read before it broke the block).
 fn attack_block_from(host: &mut dyn ServerHost, level: LevelRef, kind: DragonKind, pos: [i32; 3], state: mod_api::BlockState, text: &str) {
-    let name = name_of(text).to_string();
-    if name.is_empty() || name.ends_with("air") || dragon_proof(&name) || !can_break(&*host, level, pos, state) {
+    let name = name_of(text);
+    if name.is_empty() || name.ends_with("air") || dragon_proof(name) || !can_break(&*host, level, pos, state) {
         return;
     }
-    let to = transform(&*host, level, pos, kind, &name);
+    let to = transform(&*host, level, pos, kind, name);
     // `state.canOcclude()`: a full block that hides what is behind it (not glass, ice, spikes).
     let path = name.rsplit(':').next().unwrap_or("");
     let was_full = full_cube(&*host, level, state, pos)
@@ -295,8 +281,8 @@ pub fn destroy_area_charge(host: &mut dyn ServerHost, level: LevelRef, dragon: E
                     for dz in -2..=2 {
                         let pos = [center[0] + dx, center[1] + dy, center[2] + dz];
                         let Some((state, text)) = state_at(&*host, level, pos) else { continue };
-                        let name = name_of(&text).to_string();
-                        if dragon_proof(&name) {
+                        let name = name_of(&text);
+                        if dragon_proof(name) {
                             continue;
                         }
                         let d2 = (dx * dx + dy * dy + dz * dz) as f64;
@@ -325,8 +311,8 @@ pub fn destroy_area_charge(host: &mut dyn ServerHost, level: LevelRef, dragon: E
                         }
                         let pos = [center[0] + dx, center[1] + dy, center[2] + dz];
                         let Some((state, text)) = state_at(&*host, level, pos) else { continue };
-                        let name = name_of(&text).to_string();
-                        if !name.ends_with("air") && !dragon_proof(&name) && rand() * 3.0 > d2 / ff && can_break(&*host, level, pos, state) {
+                        let name = name_of(&text);
+                        if !name.ends_with("air") && !dragon_proof(name) && rand() * 3.0 > d2 / ff && can_break(&*host, level, pos, state) {
                             let _ = level.destroy_block(host, pos, false, None, false);
                         }
                     }
@@ -440,4 +426,17 @@ pub fn breathe(
         }
     };
     destroy_area(host, level, dragon, kind, center, stage, rider);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dragon_bone_wall_resists_breath_and_charge_in_connected_states() {
+        let state = "iceandfire:dragon_bone_wall[east=low,north=none,south=tall,up=true,waterlogged=false,west=none]";
+        assert!(dragon_proof(name_of(state)));
+        assert!(dragon_proof("iceandfire:dragonforge_lightning_input"));
+        assert!(!dragon_proof("minecraft:cobblestone_wall"));
+    }
 }

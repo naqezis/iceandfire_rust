@@ -1,0 +1,31 @@
+{
+  "parent": "iceandfire:iceandfire/dragon_egg",
+  "criteria": {
+    "obtained": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "iceandfire:dragon_meal"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "iceandfire:dragon_meal"
+    },
+    "title": {
+      "translate": "advancements.iceandfire.dragon_meal.title"
+    },
+    "description": {
+      "translate": "advancements.iceandfire.dragon_meal.description"
+    }
+  },
+  "requirements": [
+    [
+      "obtained"
+    ]
+  ]
+}

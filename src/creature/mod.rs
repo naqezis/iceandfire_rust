@@ -37,6 +37,42 @@ use mod_api::{
 use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex};
 
+/// Tag names survive a data reload. Always ask the server for current membership.
+struct FoodTag(&'static str, std::sync::OnceLock<mod_api::TagKey>);
+
+impl FoodTag {
+    const fn new(id: &'static str) -> Self {
+        Self(id, std::sync::OnceLock::new())
+    }
+
+    fn key(&self, host: &dyn ServerHost) -> Option<mod_api::TagKey> {
+        if let Some(key) = self.1.get() {
+            return Some(*key);
+        }
+        let key = host.tags().key(&Identifier::parse(self.0).ok()?)?;
+        let _ = self.1.set(key);
+        Some(key)
+    }
+
+    // An item can change or disappear while the creature is walking to it.
+    fn eat_one(&self, host: &mut dyn ServerHost, item: mod_api::ItemEntityRef) -> bool {
+        let Some(stack) = item.stack(host) else { return false };
+        if !self.matches(host, Some(&stack)) {
+            return false;
+        }
+        match stack.shrink(1) {
+            Some(rest) => matches!(item.set_stack(host, rest), Ok(true)),
+            None => item.entity().discard(host),
+        }
+    }
+
+    fn matches(&self, host: &dyn ServerHost, stack: Option<&ItemStack>) -> bool {
+        stack.is_some_and(|s| {
+            self.key(host).and_then(|key| host.tags().is_in_tag(s.item(), key)) == Some(true)
+        })
+    }
+}
+
 /// A creature's state beyond its template's.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CreatureData {
@@ -379,6 +415,16 @@ pub fn undo_zombie_setup(host: &mut dyn ServerHost, living: mod_api::LivingRef) 
     }
 }
 
+/// The template mob's owner is assigned through NBT, outside vanilla's tame trigger.
+fn award_taming(host: &mut dyn ServerHost, mob: mod_api::LivingRef, owner: u128, species: &str) {
+    if mob.owner(&*host) == Some(owner)
+        && let Some(player) = host.player(owner)
+        && let Ok(id) = Identifier::from_parts("iceandfire", &format!("iceandfire/tame_{species}"))
+    {
+        player.award_advancement(host, &id, Some("tamed"));
+    }
+}
+
 /// Gives `mob` Ice and Fire's goals in place of its template's (its `registerGoals`).
 pub fn set_goals(host: &mut dyn ServerHost, mob: MobRef, goals: &[(i32, GoalSpec)], targets: &[(i32, GoalSpec)]) {
     let _ = host;
@@ -394,24 +440,60 @@ const SPAWN_EGG_MOBS: [&str; 29] = [
     "myrmex_worker", "myrmex_soldier", "myrmex_sentinel", "myrmex_royal", "myrmex_queen",
 ];
 
-/// An Ice and Fire spawn egg used on a block (`SpawnEggItem.useOn`): its mob appears on the face
-/// clicked, and the egg leaves a hand outside creative. The game knows a spawn egg by an id
-/// ending in `_spawn_egg`, Ice and Fire's begin with `spawn_egg_`: the mod spawns for them.
+/// Old worlds use spawn_egg_<mob>. Horizon picks <entity>_spawn_egg on middle click.
+/// Both spellings resolve to the same registered creature.
+fn egg_mob(id: &str) -> Option<&str> {
+    let name = id.strip_prefix("iceandfire:")?;
+    if let Some(legacy) = name.strip_prefix("spawn_egg_") {
+        return SPAWN_EGG_MOBS.contains(&legacy).then(|| match legacy {
+            "lich" => "dread_lich",
+            "death_worm" => "deathworm",
+            other => other,
+        });
+    }
+    let mob = name.strip_suffix("_spawn_egg")?;
+    match mob {
+        "dread_lich" | "deathworm" => Some(mob),
+        "lich" | "death_worm" => None,
+        _ => SPAWN_EGG_MOBS.contains(&mob).then_some(mob),
+    }
+}
+
+/// Search also adds unlisted items. Keep the old IDs usable in saves without listing duplicates.
+pub fn hide_legacy_eggs(host: &dyn mod_api::Host, event: &mut mod_api::EditCreativeModeTabContentsEvent<'_>) {
+    if event.tab.to_string() != "minecraft:search" {
+        return;
+    }
+    for name in SPAWN_EGG_MOBS {
+        let Ok(id) = Identifier::from_parts("iceandfire", &format!("spawn_egg_{name}")) else { continue };
+        if let Some(stack) = host.item_key(&id).and_then(|item| ItemStack::new(item, 1)) {
+            event.edits.push(mod_api::CreativeTabEdit::Remove { stack });
+        }
+    }
+}
+
+#[test]
+fn every_old_egg_round_trips_through_horizon_pick() {
+    for name in SPAWN_EGG_MOBS {
+        let legacy = format!("iceandfire:spawn_egg_{name}");
+        let mob = egg_mob(&legacy).unwrap();
+        let picked = format!("iceandfire:{mob}_spawn_egg");
+        assert_eq!(egg_mob(&picked), Some(mob));
+    }
+    assert_eq!(egg_mob("iceandfire:deathworm_spawn_egg"), Some("deathworm"));
+    assert_eq!(egg_mob("iceandfire:dread_lich_spawn_egg"), Some("dread_lich"));
+    assert_eq!(egg_mob("minecraft:wolf_spawn_egg"), None);
+    assert_eq!(egg_mob("iceandfire:unknown_spawn_egg"), None);
+}
+
+/// Spawn the selected creature on the clicked face.
 pub fn spawn_egg(host: &mut dyn ServerHost, click: &mod_api::BlockClick<'_>) -> bool {
     let Some(stack) = click.stack else { return false };
     let id = stack.item().id(&*host);
-    let Some(mob) = id.strip_prefix("iceandfire:spawn_egg_").filter(|m| SPAWN_EGG_MOBS.contains(m)) else {
-        return false;
-    };
+    let Some(mob) = egg_mob(&id) else { return false };
     let face = click.hit.face;
     let at = [click.pos[0] + face[0], click.pos[1] + face[1], click.pos[2] + face[2]];
     let dimension = click.dimension.key().id();
-    // `spawn_egg_lich` spawns `DREAD_LICH`, `spawn_egg_death_worm` `DEATH_WORM` (`deathworm`).
-    let mob = match mob {
-        "lich" => "dread_lich",
-        "death_worm" => "deathworm",
-        other => other,
-    };
     if host.summon(dimension, &format!("iceandfire:{mob}"), [at[0] as f64 + 0.5, at[1] as f64, at[2] as f64 + 0.5], Compound::new()).is_none() {
         return false;
     }

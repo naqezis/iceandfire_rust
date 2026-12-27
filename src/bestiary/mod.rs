@@ -2,7 +2,7 @@
 //! `custom_data` `Pages`, a new book's introduction, its tooltip and its screen; the lectern that
 //! writes pages into it.
 use mod_api::{
-    ClientHost, Compound, Host, HostSide, InteractionResult, InventoryTickEvent, ItemPart, ItemStack, Registrar, ServerHost,
+    ClientHost, Compound, HostSide, InteractionResult, InventoryTickEvent, ItemPart, ItemStack, Registrar, ServerHost,
     Tag, Text, TooltipEvent, UseItemEvent,
 };
 use std::sync::Arc;
@@ -46,13 +46,20 @@ pub const KINDS: [(&str, i32); 27] = [
     ("ghost", 1),
 ];
 
-/// The book's `Pages`, or None for a book with no data (`getTag() == null`).
-pub fn pages_of(host: &dyn Host, stack: &ItemStack) -> Option<Vec<i32>> {
-    let data = crate::dragon::tools::custom_data(host, stack)?;
-    Some(match data.get(&"Pages".into()) {
-        Some(Tag::IntArray(v)) => v.clone(),
-        _ => Vec::new(),
-    })
+/// A freshly crafted book can reach a lectern before its first inventory tick.
+fn saved_pages(stack: &ItemStack) -> &[i32] {
+    match crate::dragon::tools::custom_data_ref(stack).and_then(|data| data.get(&"Pages".into())) {
+        Some(Tag::IntArray(v)) => v,
+        _ => &[],
+    }
+}
+
+fn pages_of(stack: &ItemStack) -> Vec<i32> {
+    let mut pages = saved_pages(stack).to_vec();
+    if !pages.contains(&0) {
+        pages.insert(0, 0);
+    }
+    pages
 }
 
 /// The kinds a book's `Pages` name (`containedPages`), in the enum's order, each once.
@@ -64,28 +71,28 @@ pub fn kinds_of(pages: &[i32]) -> Vec<usize> {
 }
 
 /// The stack with `pages` as its `Pages`.
-pub fn with_pages(host: &dyn Host, stack: &ItemStack, pages: &[i32]) -> ItemStack {
-    let mut custom = crate::dragon::tools::custom_data(host, stack).unwrap_or_default();
-    custom.insert("Pages".into(), Tag::IntArray(pages.to_vec()));
+fn with_pages(stack: &ItemStack, pages: Vec<i32>) -> Option<ItemStack> {
+    let mut custom = crate::dragon::tools::custom_data_ref(stack).cloned().unwrap_or_default();
+    custom.insert("Pages".into(), Tag::IntArray(pages));
     let mut patch = Compound::new();
     patch.insert("minecraft:custom_data".into(), Tag::Compound(custom));
     let mut out = stack.clone();
-    let _ = out.apply_components(&patch);
-    out
+    out.apply_components(&patch).ok()?;
+    Some(out)
 }
 
 /// `possiblePages`: the kinds the book doesn't have, in order.
-pub fn missing(pages: &[i32]) -> Vec<i32> {
-    (0..KINDS.len() as i32).filter(|i| !pages.contains(i)).collect()
+fn missing(pages: &[i32]) -> Vec<i32> {
+    (1..KINDS.len() as i32).filter(|i| !pages.contains(i)).collect()
 }
 
 struct BestiaryPart;
 
 #[mod_api::horizon_part]
 impl ItemPart for BestiaryPart {
-    /// `inventoryTick`: a book with no data gets the introduction.
+    /// `inventoryTick`: add the introduction without discarding other pages or custom data.
     fn inventory_tick(&self, host: &mut dyn ServerHost, event: &mut InventoryTickEvent<'_>) {
-        if crate::dragon::tools::custom_data(&*host, event.stack).is_some() {
+        if saved_pages(event.stack).contains(&0) {
             return;
         }
         // The slot by `player_inventory_slots`' numbers.
@@ -96,14 +103,14 @@ impl ItemPart for BestiaryPart {
             _ => return,
         };
         let Some(player) = host.players().acting_player() else { return };
-        let book = with_pages(&*host, event.stack, &[0]);
+        let Some(book) = with_pages(event.stack, pages_of(event.stack)) else { return };
         let _ = player.set_inventory_slot(host, slot, Some(book));
     }
 
     /// `use`: the book opens on the client; the click goes on (`PASS`).
     fn use_item(&self, host: HostSide, event: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
         if let HostSide::Client(client) = host {
-            let pages = pages_of(&*client, event.stack).unwrap_or_default();
+            let pages = pages_of(event.stack);
             screen::open(client, kinds_of(&pages));
         }
         Some(InteractionResult::Pass)
@@ -111,7 +118,7 @@ impl ItemPart for BestiaryPart {
 
     /// `appendHoverText`: with shift down the kinds it holds, else how to see them.
     fn tooltip(&self, host: &dyn ClientHost, event: &mut TooltipEvent<'_>) {
-        let Some(pages) = pages_of(host, event.stack) else { return };
+        let pages = pages_of(event.stack);
         // `ChatFormatting.GRAY` as the tooltip's packed colour (opaque).
         const GRAY: u32 = 0xFFAA_AAAA;
         // `Screen.hasShiftDown`: GLFW's shift bit.

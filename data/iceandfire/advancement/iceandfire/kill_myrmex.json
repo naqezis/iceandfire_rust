@@ -1,0 +1,34 @@
+{
+  "parent": "iceandfire:iceandfire/bestiary",
+  "criteria": {
+    "obtained": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "iceandfire:myrmex_desert_chitin",
+              "iceandfire:myrmex_jungle_chitin"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "iceandfire:myrmex_desert_chitin"
+    },
+    "title": {
+      "translate": "advancements.iceandfire.kill_myrmex.title"
+    },
+    "description": {
+      "translate": "advancements.iceandfire.kill_myrmex.description"
+    }
+  },
+  "requirements": [
+    [
+      "obtained"
+    ]
+  ]
+}

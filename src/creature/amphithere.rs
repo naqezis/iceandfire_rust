@@ -34,8 +34,8 @@ pub const PICK_SCALE: f64 = 2.5;
 /// `getVariant`, by number.
 pub const VARIANTS: [&str; 5] = ["blue", "green", "olive", "red", "yellow"];
 /// `IafItemTags.BREED_AMPITHERE` and `HEAL_AMPITHERE`.
-const BREED_ITEM: &str = "minecraft:cookie";
-const HEAL_ITEM: &str = "minecraft:cocoa_beans";
+static BREED: super::FoodTag = super::FoodTag::new("iceandfire:breed_ampithere");
+static HEAL: super::FoodTag = super::FoodTag::new("iceandfire:heal_ampithere");
 const STAFF: &str = "iceandfire:dragon_stick";
 /// `amphithereTameTime`: ticks a wild one must be ridden.
 const TAME_TIME: i32 = 400;
@@ -448,6 +448,7 @@ pub fn tick(host: &mut dyn ServerHost, id: u32) {
                 let mut nbt = Compound::new();
                 nbt.insert("Owner".into(), Tag::IntArray(crate::dragon::egg::uuid_ints(uuid).to_vec()));
                 merge(host, entity, living, nbt);
+                super::award_taming(host, living, uuid, "amphithere");
                 hearts(host, entity);
                 if target.is_some_and(|t| t.entity().id() == r.id()) {
                     let _ = mob.set_target(host, None);
@@ -1032,21 +1033,12 @@ fn fly_food(host: &mut dyn ServerHost, entity: EntityRef, living: LivingRef, bra
         if dist2(at, pos) >= 1.0 {
             return Some(at);
         }
-        if let Some(ie) = host.item_entity(item)
-            && let Some(s) = ie.stack(&*host)
-        {
-            match s.clone().shrink(1) {
-                Some(rest) => {
-                    let _ = ie.set_stack(host, rest);
-                }
-                None => {
-                    let _ = item.discard(host);
-                }
-            }
-        }
-        sound(host, entity, "minecraft:entity.generic.eat", 1.0, 1.0);
-        let _ = living.heal(host, 5.0);
         brain.food = None;
+        let ie = host.item_entity(item)?;
+        if HEAL.eat_one(host, ie) {
+            sound(host, entity, "minecraft:entity.generic.eat", 1.0, 1.0);
+            let _ = living.heal(host, 5.0);
+        }
         return None;
     }
     brain.food = None;
@@ -1059,7 +1051,7 @@ fn fly_food(host: &mut dyn ServerHost, entity: EntityRef, living: LivingRef, bra
     let mut best: Option<(f64, EntityRef, [f64; 3])> = None;
     for e in level.entities_in(&*host, lo, hi).unwrap_or_default() {
         let Some(ie) = host.item_entity(e) else { continue };
-        if !ie.stack(&*host).is_some_and(|s| s.item().id(&*host) == HEAL_ITEM) {
+        if !HEAL.matches(host, ie.stack(&*host).as_ref()) {
             continue;
         }
         let Some(at) = e.position(&*host) else { continue };
@@ -1082,19 +1074,12 @@ fn food(host: &mut dyn ServerHost, entity: EntityRef, living: LivingRef, mob: Mo
         let Some(ie) = host.item_entity(item) else { return false };
         let Some(at) = item.position(&*host) else { return false };
         if dist2(at, pos) < 1.0 {
-            if let Some(s) = ie.stack(&*host) {
-                match s.clone().shrink(1) {
-                    Some(rest) => {
-                        let _ = ie.set_stack(host, rest);
-                    }
-                    None => {
-                        let _ = item.discard(host);
-                    }
-                }
+            brain.food = None;
+            if !HEAL.eat_one(host, ie) {
+                return false;
             }
             sound(host, entity, "minecraft:entity.generic.eat", 1.0, 1.0);
             let _ = living.heal(host, 5.0);
-            brain.food = None;
             return false;
         }
         return true;
@@ -1108,7 +1093,7 @@ fn food(host: &mut dyn ServerHost, entity: EntityRef, living: LivingRef, mob: Mo
     let mut best: Option<(f64, EntityRef)> = None;
     for e in level.entities_in(&*host, lo, hi).unwrap_or_default() {
         let Some(ie) = host.item_entity(e) else { continue };
-        if !ie.stack(&*host).is_some_and(|s| s.item().id(&*host) == HEAL_ITEM) {
+        if !HEAL.matches(host, ie.stack(&*host).as_ref()) {
             continue;
         }
         let Some(at) = e.position(&*host) else { continue };
@@ -1293,7 +1278,7 @@ pub fn interact(host: &mut dyn ServerHost, id: u32, stack_in_hand: Option<&ItemS
     };
     let baby = living.baby(&*host).unwrap_or(false);
     let mut brain = take_brain(id);
-    let result = if item == BREED_ITEM {
+    let result = if BREED.matches(host, stack_in_hand) {
         if !baby && brain.love == 0 && brain.breed_cooldown == 0 {
             brain.love = 600;
             sound(host, entity, "minecraft:entity.generic.eat", 1.0, 1.0);
@@ -1301,7 +1286,7 @@ pub fn interact(host: &mut dyn ServerHost, id: u32, stack_in_hand: Option<&ItemS
             use_one(host);
         }
         InteractionResult::Success
-    } else if item == HEAL_ITEM && living.health(&*host).unwrap_or(0.0) < living.max_health(&*host).unwrap_or(MAX_HEALTH) {
+    } else if HEAL.matches(host, stack_in_hand) && living.health(&*host).unwrap_or(0.0) < living.max_health(&*host).unwrap_or(MAX_HEALTH) {
         let _ = living.heal(host, 5.0);
         sound(host, entity, "minecraft:entity.generic.eat", 1.0, 1.0);
         use_one(host);

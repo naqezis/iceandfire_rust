@@ -1,0 +1,31 @@
+{
+  "parent": "iceandfire:iceandfire/kill_stymphalian_bird",
+  "criteria": {
+    "obtained": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "iceandfire:stymphalian_arrow"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "iceandfire:stymphalian_arrow"
+    },
+    "title": {
+      "translate": "advancements.iceandfire.stymphalian_arrow.title"
+    },
+    "description": {
+      "translate": "advancements.iceandfire.stymphalian_arrow.description"
+    }
+  },
+  "requirements": [
+    [
+      "obtained"
+    ]
+  ]
+}

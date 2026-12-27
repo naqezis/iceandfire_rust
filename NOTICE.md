@@ -1,6 +1,6 @@
 # Notices
 
-This is a Horizon (Rust) rewrite of **Ice and Fire** 2.1.13 for Minecraft 26.3. It is not made or endorsed
+This is a Horizon (Rust) rewrite of **Ice and Fire** 2.1.13 for Minecraft 26.4.1. It is not made or endorsed
 by the original authors.
 
 ## Ice and Fire
@@ -39,5 +39,25 @@ terms as the work it comes from:
 - the Ice and Fire licence for the whole;
 - LGPL-3.0-or-later for the parts from Community Edition.
 
-Every change is published there as source. Minecraft is a trademark of Mojang. This project contains no code,
+TheApple05 maintains the 26.4.1 fork. Changes from December 26, 2026 onward are published
+as source at <https://github.com/TheApple05/iceandfire_rust> under the same terms.
+The original port targeted Minecraft 26.3.
+
+The fork adapts advancement definitions from the [original 2.1.13 beta 5 source](https://github.com/AlexModGuy/Ice_and_Fire/tree/d3a6fda1413942ab7d182a330b79d444e982765d).
+The definitions in `data/iceandfire/advancement/` use the 26.4.1 predicate format, current item
+and tag IDs, and the port's taming and projectile events. They retain the original Ice and Fire terms.
+
+Minecraft is a trademark of Mojang. This project contains no code,
 assets or data from Minecraft; players bring their own copy of the game.
+
+### Loom patterns
+
+The 19 banner and shield patterns in `assets/iceandfire/textures/entity/` are from the same
+[Ice and Fire source revision](https://github.com/AlexModGuy/Ice_and_Fire/tree/d3a6fda1413942ab7d182a330b79d444e982765d/src/main/resources/assets/iceandfire/textures/entity).
+The fork adapts their recipes and tags for the 26.4.1 loom. The pattern items refer to a vanilla
+model provided by the game. The original Ice and Fire terms apply.
+
+### Dragon equipment models
+
+The horn, crystal and dragonbone bow variants use the original [Ice and Fire item textures and model transforms](https://github.com/AlexModGuy/Ice_and_Fire/tree/d3a6fda1413942ab7d182a330b79d444e982765d/src/main/resources/assets/iceandfire).
+This fork adapts their model selection to the 26.4.1 item format. The original Ice and Fire terms apply.

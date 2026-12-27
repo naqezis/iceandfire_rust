@@ -1,0 +1,31 @@
+{
+  "parent": "iceandfire:iceandfire/bestiary",
+  "criteria": {
+    "obtained": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "iceandfire:rotten_egg"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "iceandfire:rotten_egg"
+    },
+    "title": {
+      "translate": "advancements.iceandfire.rotten_egg.title"
+    },
+    "description": {
+      "translate": "advancements.iceandfire.rotten_egg.description"
+    }
+  },
+  "requirements": [
+    [
+      "obtained"
+    ]
+  ]
+}

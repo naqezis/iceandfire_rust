@@ -40,10 +40,7 @@ const LOOT: &str = "iceandfire:entities/cockatrice";
 /// `cockatriceChickenSearchLength`.
 const CHICKEN_SEARCH: f64 = 32.0;
 /// `IafItemTags.HEAL_COCKATRICE`: seeds and rotten flesh.
-const HEAL_ITEMS: [&str; 7] = [
-    "minecraft:wheat_seeds", "minecraft:melon_seeds", "minecraft:pumpkin_seeds", "minecraft:beetroot_seeds",
-    "minecraft:torchflower_seeds", "minecraft:pitcher_pod", "minecraft:rotten_flesh",
-];
+static HEAL: super::FoodTag = super::FoodTag::new("iceandfire:heal_cockatrice");
 /// The monsters a tame one leaves be (`registerGoals`' target predicate).
 const SPARED: [&str; 3] = ["minecraft:creeper", "minecraft:zombified_piglin", "minecraft:enderman"];
 pub const ROTTEN_EGG: &str = "iceandfire:rotten_egg";
@@ -673,6 +670,7 @@ fn stare(
                 let mut nbt = Compound::new();
                 nbt.insert("Owner".into(), Tag::IntArray(crate::dragon::egg::uuid_ints(uuid).to_vec()));
                 merge(host, entity, living, nbt);
+                super::award_taming(host, living, uuid, "cockatrice");
             }
             let _ = mob.set_target(host, None);
             data.target = 0;
@@ -1041,20 +1039,13 @@ fn food(host: &mut dyn ServerHost, entity: EntityRef, living: LivingRef, mob: Mo
         };
         let Some(at) = item.position(&*host) else { return false };
         if dist2(at, pos) < 1.0 {
-            if let Some(s) = ie.stack(&*host) {
-                match s.clone().shrink(1) {
-                    Some(rest) => {
-                        let _ = ie.set_stack(host, rest);
-                    }
-                    None => {
-                        let _ = item.discard(host);
-                    }
-                }
+            brain.food = None;
+            if !HEAL.eat_one(host, ie) {
+                return false;
             }
             sound(host, entity, "minecraft:entity.generic.eat", 1.0, 1.0);
             let _ = living.heal(host, 8.0);
             start_anim(data, brain, anim_id::EAT);
-            brain.food = None;
             return false;
         }
         return !mob.is_done(&*host).unwrap_or(true);
@@ -1069,7 +1060,7 @@ fn food(host: &mut dyn ServerHost, entity: EntityRef, living: LivingRef, mob: Mo
     let mut best: Option<(f64, EntityRef)> = None;
     for e in level.entities_in(&*host, lo, hi).unwrap_or_default() {
         let Some(ie) = host.item_entity(e) else { continue };
-        let heals = ie.stack(&*host).is_some_and(|s| HEAL_ITEMS.contains(&s.item().id(&*host).as_str()));
+        let heals = HEAL.matches(host, ie.stack(&*host).as_ref());
         let Some(at) = e.position(&*host) else { continue };
         let d = dist2(at, pos);
         if heals && best.as_ref().is_none_or(|(b, _)| d < *b) {
@@ -1123,7 +1114,7 @@ pub fn interact(host: &mut dyn ServerHost, id: u32, stack_in_hand: Option<&ItemS
     }
     let mut data = CREATURE.get(host, Holder::Entity(id)).ok()?;
     let pe = player.entity();
-    if HEAL_ITEMS.contains(&item.as_str()) {
+    if HEAL.matches(host, stack_in_hand) {
         let max = living.max_health(&*host).unwrap_or(MAX_HEALTH);
         if living.health(&*host).unwrap_or(max) < max {
             let _ = living.heal(host, 8.0);

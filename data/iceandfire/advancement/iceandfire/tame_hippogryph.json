@@ -1,0 +1,33 @@
+{
+  "parent": "iceandfire:iceandfire/bestiary",
+  "criteria": {
+    "tamed": {
+      "trigger": "minecraft:tame_animal",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "iceandfire:hippogryph"
+          }
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "iceandfire:hippogryph_talon"
+    },
+    "title": {
+      "translate": "advancements.iceandfire.tame_hippogryph.title"
+    },
+    "description": {
+      "translate": "advancements.iceandfire.tame_hippogryph.description"
+    }
+  },
+  "requirements": [
+    [
+      "tamed"
+    ]
+  ]
+}

@@ -19,12 +19,12 @@ static BLOCKS: OnceLock<Option<(BlockKey, BlockKey)>> = OnceLock::new();
 
 static RNG: AtomicU64 = AtomicU64::new(0x9E37_79B9_7F4A_7C15);
 
-fn next_int(bound: i32) -> i32 {
-    let mut x = RNG.load(Ordering::Relaxed);
+fn next_int(state: &mut u64, bound: i32) -> i32 {
+    let mut x = *state;
     x ^= x << 13;
     x ^= x >> 7;
     x ^= x << 17;
-    RNG.store(x, Ordering::Relaxed);
+    *state = x;
     ((x >> 33) % bound as u64) as i32
 }
 
@@ -39,12 +39,13 @@ pub fn client_tick(host: &mut dyn ClientHost) {
     let (Some(level), Some(pos)) = (player.level(&*host), player.entity().position(&*host)) else { return };
     let centre = [pos[0].floor() as i32, pos[1].floor() as i32, pos[2].floor() as i32];
     let mut found = Vec::new();
+    let mut state = RNG.load(Ordering::Relaxed);
     for _ in 0..667 {
         for radius in [16, 32] {
             let at = [
-                centre[0] + next_int(radius) - next_int(radius),
-                centre[1] + next_int(radius) - next_int(radius),
-                centre[2] + next_int(radius) - next_int(radius),
+                centre[0] + next_int(&mut state, radius) - next_int(&mut state, radius),
+                centre[1] + next_int(&mut state, radius) - next_int(&mut state, radius),
+                centre[2] + next_int(&mut state, radius) - next_int(&mut state, radius),
             ];
             match level.block(&*host, at) {
                 Some(b) if b == torch => found.push((at, None)),
@@ -59,6 +60,7 @@ pub fn client_tick(host: &mut dyn ClientHost) {
             }
         }
     }
+    RNG.store(state, Ordering::Relaxed);
     for (at, facing) in found {
         let spot = match facing {
             // `BlockDreadTorch`: above the middle.

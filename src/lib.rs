@@ -574,9 +574,13 @@ impl Hooks for Mod {
 
     /// Dragons grow, fly and breathe; eggs incubate. Their template's tick still runs.
     fn entity_tick_pre(&self, host: &mut dyn ServerHost, event: &mut EntityTickPreEvent<'_>) -> Flow {
-        if event.kind.starts_with("iceandfire:") {
-            creature::goals::ticked(event.entity);
+        if !event.kind.starts_with("iceandfire:") {
+            if event.kind == "minecraft:chicken" {
+                cockatrice::chicken_tick(host, event.entity);
+            }
+            return Flow::Continue;
         }
+        creature::goals::ticked(event.entity);
         if let Some(kind) = DragonKind::of_type(event.kind) {
             server::tick(host, event.entity, kind);
         } else if event.kind == egg::EGG_TYPE {
@@ -590,8 +594,6 @@ impl Hooks for Mod {
             hippogryph::tick(host, event.entity);
         } else if event.kind == cockatrice::TYPE {
             cockatrice::tick(host, event.entity);
-        } else if event.kind == "minecraft:chicken" {
-            cockatrice::chicken_tick(host, event.entity);
         } else if event.kind == amphithere::TYPE {
             amphithere::tick(host, event.entity);
         } else if dread::is_dread(event.kind) {
@@ -643,6 +645,24 @@ impl Hooks for Mod {
             events::note_click(key, answer);
         }
         answer
+    }
+
+    fn register_select_item_model_property(
+        &self,
+        _context: &RegistrationContext,
+        event: &mut mod_api::RegisterSelectItemModelPropertyEvent<'_>,
+    ) {
+        event.properties.push(dragon::tools::BINDING_PROPERTY.into());
+    }
+
+    fn item_model_select_property(&self, _host: &dyn ClientHost, event: &mut mod_api::ItemModelSelectPropertyEvent<'_>) {
+        if event.property == dragon::tools::BINDING_PROPERTY {
+            *event.value = dragon::tools::custom_data_ref(event.stack).and_then(dragon::tools::binding_model).map(str::to_owned);
+        }
+    }
+
+    fn edit_creative_mode_tab_contents(&self, host: &dyn mod_api::Host, event: &mut mod_api::EditCreativeModeTabContentsEvent<'_>) {
+        creature::hide_legacy_eggs(host, event);
     }
 
     /// A dragon egg item places its egg; Ice and Fire's spawn eggs spawn their mobs.
@@ -1211,6 +1231,9 @@ impl Hooks for Mod {
 
     /// A hippogryph that hurt something plays its strike.
     fn living_damage_post(&self, _level: &mut dyn LevelRandomHost, event: &mut LivingDamagePostEvent<'_>) {
+        if event.source.damage_type == "minecraft:trident" && event.container.new_damage() > 0.0 {
+            tide_trident::damaged(event.source.direct, event.source.causing);
+        }
         // A blow that landed on a myrmex: its hive's bookkeeping (`setLastHurtByMob`).
         creature::myrmex::landed(event.entity as u32, event.source.causing, event.container.new_damage());
         // A blow may rear a dread horse.
@@ -1445,8 +1468,15 @@ impl Hooks for Mod {
         }
     }
 
+    fn client_player_logging_out(&self, _host: &mut dyn ClientHost, _event: &mut mod_api::ClientPlayerLoggingOutEvent) {
+        dragon::controls::disconnect();
+        creature::siren_charm::client_forget();
+    }
+
     /// A leaving player's passengers get off.
     fn player_logged_out(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerLoggedOutEvent<'_>) {
+        ride::logged_out(event.player);
+        creature::myrmex::staff::logged_out(event.player);
         events::logged_out(host, event.player);
         // A trade left open ends with its trader.
         creature::myrmex::menu_closed(event.player, "minecraft:merchant");
@@ -1594,12 +1624,15 @@ impl Hooks for Mod {
 
     /// Hippocampi never drown (`canDrownInFluidType` false): Horizon's air logic goes by their wolf
     /// template, so they are told they breathe, and their air fills as on land.
-    fn living_breathe(&self, _context: &dyn mod_api::LoopContext, event: &mut mod_api::LivingBreatheEvent<'_>) {
-        // A siren breathes under water too (`canBreatheUnderwater`).
-        if event.kind == creature::hippocampus::TYPE
-            || event.kind == creature::siren::TYPE
-            || event.kind == creature::sea_serpent::TYPE
-            || skull::is_type(event.kind)
+    fn living_breathe(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingBreatheEvent) {
+        if event.can_breathe && event.refill >= 4 {
+            return;
+        }
+        let Some(kind) = event.entity.entity().kind(&*host).map(|k| k.id(&*host)) else { return };
+        if kind == creature::hippocampus::TYPE
+            || kind == creature::siren::TYPE
+            || kind == creature::sea_serpent::TYPE
+            || skull::is_type(&kind)
         {
             event.can_breathe = true;
             event.refill = event.refill.max(4);

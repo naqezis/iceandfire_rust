@@ -1,7 +1,9 @@
 # Ice and Fire for Horizon
 
-A rewrite of [Ice and Fire](https://github.com/Alex-the-666/Ice_and_Fire) 2.1.13 (by Raptorfarian and Alexthe666)
-for [Horizon](https://gitlab.com/horizon-rust/horizon), the Rust version of Minecraft: Java Edition 26.3.
+**Unofficial 26.4.1 fork** · [Releases](https://github.com/TheApple05/iceandfire_rust/releases) · [Original Horizon port](https://github.com/naqezis/iceandfire_rust)
+
+This fork updates naqezis’s Rust port of [Ice and Fire 2.1.13 beta 5](https://github.com/AlexModGuy/Ice_and_Fire/releases/tag/1.20.1-2.1.13-beta-5) by Raptorfarian and Alexthe666.
+It targets [Horizon Nightly 2026-12-25](https://github.com/horizon-rust/horizon/releases/tag/sdk-0342a42bd8279d6d5ba4b06ef6f3271b797f5667) (`0342a42`, Minecraft Java 26.4.1). Gameplay parity with the Forge version is incomplete.
 
 It includes:
 
@@ -11,23 +13,42 @@ It includes:
 - their gear, blocks and structures;
 - the bestiary.
 
+## What changed in this fork
+
+The 26.4.1 update keeps the original port's save identifiers. The fork adds the Blocks and Items creative tabs,
+middle-click aliases for 29 spawn eggs, dragon courtship, 19 loom patterns, the 38 main advancements and 309 recipe unlocks.
+It also changes how colonies save, how staff edits are checked, and how the game handles failed egg and horn transfers.
+
+Preview .8 adds scribe houses to all five village pools and repairs the purple dragonscale block drop.
+It brings back filled horn, bound crystal and drawn bow models, fixes bestiary diagrams and page layout,
+and uses server food tags for five species. Put a bestiary and manuscripts in an Ice and Fire lectern.
+Each Survival purchase costs three manuscripts.
+
+To breed dragons, feed a stage 4 or 5 pair of the same species and opposite sexes their matching stew.
+Use fire stew for fire dragons, frost stew for ice dragons and lightning stew for lightning dragons.
+Keep both awake, standing and close together. Nest blocks replace only bare soil with mob griefing enabled.
+
+To make a banner pattern, combine paper with a matching ingredient such as a fire dragon heart.
+Put the resulting pattern, a banner and a dye into a loom.
+
 ## Install
 
-This is a native mod: the Horizon launcher compiles it on your computer against the Horizon build it is pinned to,
-Nightly 2026-12-06 (`11cd443`). Install it from the launcher's mod browser once the registry lists it, or add this repository's
-latest release from GitHub. Native code runs with your account's rights.
+**Use [preview .8](https://github.com/TheApple05/iceandfire_rust/releases/tag/v2.1.13-horizon.8).** Preview .7 fixed a resource failure that stopped .6 before the title screen.
+Both .7 and .8 reached gameplay on Windows and reopened fresh saves. The red fire banner and two bestiary pages bought
+in Survival persisted in .8. One initial manual save exceeded the test interface's 10-second timeout.
+Later saves succeeded. See the [audit](https://github.com/TheApple05/iceandfire_rust/releases/download/v2.1.13-horizon.8/Audit.md)
+for tested behavior and remaining gaps.
 
-The mod's id is `iceandfire_rust`. Its blocks, items and creatures keep the `iceandfire:` names, so a world made
-with an earlier release (`2.1.13-horizon.0` or `.1`, whose id was `iceandfire`) opens as it was. Remove that older
-install before you add this one.
+1. Create a separate Horizon instance for Nightly `0342a42`. Start with a fresh world. Keep backups of existing saves with their original game and mod versions.
+2. Download the `.hmod` from [this fork’s releases](https://github.com/TheApple05/iceandfire_rust/releases) and add it to the instance as a local mod.
+3. Review the source before trusting native code. The launcher compiles the mod locally and runs it with your account’s permissions.
 
-Another registry project uses the id `iceandfire`: a separate port of Ice and Fire Community Edition. The two
-can't be on at the same time.
+Enable only one port at a time. This fork keeps the mod ID `iceandfire_rust` and the `iceandfire:` content namespace. Remove the old mod or the separate Community Edition port from the test instance before adding this one. World migration from 26.3 has not been verified.
 
 ## Build from source
 
 ```
-horizon-launcher native-build <this folder> --instance <instance> --trust-native-code
+horizon-launcher native-build "." --instance <instance> --trust-native-code
 ```
 
 ## Licence and credits

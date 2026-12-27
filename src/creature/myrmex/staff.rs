@@ -6,10 +6,9 @@
 //! the breeding toggle; used sneaking on a block, the screen that makes that block a room or an
 //! entrance. The colony goes to the client, and what the screens change back to the server, on
 //! the payload channel `iceandfire:myrmex_hive` (the original's `MessageGetMyrmexHive`); the
-//! server takes only what the screens can change. As written: the buttons are not drawn (the
-//! screens add them with `addWidget`), but they take clicks; and each use adds an empty colony at
-//! (0, 0, 0) to the register (`addHive(new MyrmexHive())`).
+//! server checks each edit against the staff and the screen it opened.
 use super::*;
+use std::time::{Duration, Instant};
 use mod_api::{
     ClientHost, IPayloadContext, IPayloadHandler, PayloadBytes, PayloadHandleError, PayloadId, ScreenClosingEvent, ScreenMouseButtonPressedPreEvent,
     ScreenRenderPostEvent, Text,
@@ -53,7 +52,7 @@ pub fn bind(host: &mut dyn ServerHost, myrmex: EntityRef, hive: u128, hand: Hand
     let Some(level) = myrmex.level(&*host) else { return };
     let dimension = level.dimension_id().to_string();
     let colony = (hive != 0).then(|| hive::get(host, &dimension, hive)).flatten();
-    if !creative && colony.as_ref().is_some_and(|h| h.reputation_of(p.uuid()) < 75) {
+    if colony.as_ref().is_some_and(|h| !can_manage(h.reputation_of(p.uuid()), creative)) {
         return;
     }
     let Some(colony) = colony else {
@@ -105,19 +104,42 @@ fn grounded(host: &dyn ServerHost, level: LevelRef, p: [i32; 3]) -> [i32; 3] {
 
 // ---- the wire ----------------------------------------------------------------------------------
 
-fn write_hive(h: &hive::Hive, opinion: i32) -> String {
-    let mut s = format!("hive {:032x}\nname {}\nbreed {}\nopinion {}\n", h.uuid, h.colony_name, h.reproduces as u8, opinion);
-    for (kind, list) in [("food", &h.food), ("nursery", &h.nursery), ("misc", &h.misc)] {
-        for p in list {
-            s.push_str(&format!("{kind} {} {} {}\n", p[0], p[1], p[2]));
+fn can_manage(opinion: i32, creative: bool) -> bool {
+    creative || opinion >= 75
+}
+
+/// One edit per screen. Bind it to the player and block observed by the server,
+/// keeping only the public room data needed to identify removals on close.
+struct Edit {
+    entity: u32,
+    dimension: String,
+    mode: Mode,
+    opened: Instant,
+    shown: View,
+    max_bytes: usize,
+}
+
+const EDIT_LIFETIME: Duration = Duration::from_secs(600);
+static EDITS: LazyLock<Mutex<HashMap<u128, Edit>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn apply_removals(h: &mut hive::Hive, shown: &View, submitted: &View) {
+    // Other staff holders may have added or removed rooms while this screen was open.
+    // A normal staff screen can delete entries, never create or move them.
+    fn remove<T: Eq + std::hash::Hash>(current: &mut Vec<T>, before: &[T], after: &[T]) {
+        let mut deleted: std::collections::HashSet<&T> = before.iter().collect();
+        for entry in after {
+            deleted.remove(entry);
         }
+        current.retain(|entry| !deleted.contains(entry));
     }
-    for (kind, list) in [("entrance", &h.entrances), ("bottom", &h.bottoms)] {
-        for (p, f) in list {
-            s.push_str(&format!("{kind} {} {} {} {f}\n", p[0], p[1], p[2]));
-        }
+    remove(&mut h.food, &shown.food, &submitted.food);
+    remove(&mut h.nursery, &shown.nursery, &submitted.nursery);
+    remove(&mut h.misc, &shown.misc, &submitted.misc);
+    remove(&mut h.entrances, &shown.entrances, &submitted.entrances);
+    remove(&mut h.bottoms, &shown.bottoms, &submitted.bottoms);
+    if submitted.breed != shown.breed {
+        h.reproduces = submitted.breed;
     }
-    s
 }
 
 /// The colony as the client keeps it (`ClientProxy.referedClientHive`).
@@ -181,11 +203,33 @@ fn send_hive(host: &mut dyn ServerHost, player: mod_api::PlayerRef, dimension: &
         Mode::Staff => format!("mode staff {}\n", jungle as u8),
         Mode::AddRoom { pos, facing } => format!("mode add {} {} {} {} {facing}\n", jungle as u8, pos[0], pos[1], pos[2]),
     };
-    match (hive != 0).then(|| hive::get(host, dimension, hive)).flatten() {
-        Some(h) => body.push_str(&write_hive(&h, h.reputation_of(player.uuid()))),
-        None => body.push_str("none\n"),
+    let uuid = player.uuid();
+    EDITS.lock().unwrap_or_else(|p| p.into_inner())
+        .retain(|id, edit| *id != uuid && edit.opened.elapsed() < EDIT_LIFETIME);
+    let Some(h) = hive::get(host, dimension, hive) else {
+        body.push_str("none\n");
+        let _ = player.send_payload(host, &channel(), PayloadBytes(body.into_bytes()));
+        return;
+    };
+    let opinion = h.reputation_of(uuid);
+    if !can_manage(opinion, player.is_creative(&*host).unwrap_or(false)) {
+        return;
     }
-    let _ = player.send_payload(host, &channel(), PayloadBytes(body.into_bytes()));
+    let shown = View {
+        uuid: h.uuid, name: h.colony_name, breed: h.reproduces, opinion,
+        food: h.food, nursery: h.nursery, misc: h.misc,
+        entrances: h.entrances, bottoms: h.bottoms,
+    };
+    body.push_str(&format!("hive {hive:032x}\nname {}\nopinion {opinion}\n", shown.name.replace(['\n', '\r'], " ")));
+    body.push_str(&write_view(&shown));
+    let max_bytes = body.len().max(128);
+    if player.send_payload(host, &channel(), PayloadBytes(body.into_bytes())).is_ok() {
+        let edit = Edit {
+            entity: player.entity().id(), dimension: dimension.to_string(), mode,
+            opened: Instant::now(), shown, max_bytes,
+        };
+        EDITS.lock().unwrap_or_else(|p| p.into_inner()).insert(uuid, edit);
+    }
 }
 
 /// The server takes what a screen changed: `set` (the staff's screen closed: its rooms, entrances
@@ -196,33 +240,46 @@ impl IPayloadHandler for ServerSide {
     fn handle(&self, payload: PayloadBytes, context: &mut dyn IPayloadContext) -> Result<(), PayloadHandleError> {
         let player = context.player().map_err(|e| PayloadHandleError::Failed(format!("{e:?}")))?;
         let host = context.server_host().map_err(|e| PayloadHandleError::Failed(format!("{e:?}")))?;
-        let text = String::from_utf8(payload.0).map_err(|e| PayloadHandleError::Failed(e.to_string()))?;
+        let Some(edit) = EDITS.lock().unwrap_or_else(|p| p.into_inner()).remove(&player.uuid()) else { return Ok(()) };
         let Some(level) = player.entity().level(&*host) else { return Ok(()) };
         let dimension = level.dimension_id().to_string();
-        let (first, rest) = text.split_once('\n').unwrap_or((text.as_str(), ""));
+        if edit.entity != player.entity().id() || edit.dimension != dimension
+            || edit.opened.elapsed() >= EDIT_LIFETIME || payload.0.len() > edit.max_bytes
+        {
+            return Ok(());
+        }
+        let uuid = edit.shown.uuid;
+        let Some(living) = host.living(player.entity()) else { return Ok(()) };
+        if !Hand::BOTH.into_iter().any(|hand| {
+            living.hand_item(&*host, hand).is_some_and(|s| is_staff(&s.item().id(&*host)) && bound(&*host, &s) == uuid)
+        }) {
+            return Ok(());
+        }
+        let Some(opinion) = hive::reputation(host, &dimension, uuid, player.uuid()) else { return Ok(()) };
+        if !can_manage(opinion, player.is_creative(&*host).unwrap_or(false)) {
+            return Ok(());
+        }
+        let Ok(text) = std::str::from_utf8(&payload.0) else { return Ok(()) };
+        let (first, rest) = text.split_once('\n').unwrap_or((text, ""));
         let words: Vec<&str> = first.split_whitespace().collect();
-        match words.as_slice() {
-            ["set", uuid] => {
-                let Ok(uuid) = u128::from_str_radix(uuid, 16) else { return Ok(()) };
+        if words.get(1).and_then(|s| u128::from_str_radix(s, 16).ok()) != Some(uuid) {
+            return Ok(());
+        }
+        match (edit.mode, words.as_slice()) {
+            (Mode::Staff, ["set", _]) => {
                 let Some(view) = read_view(&format!("hive {uuid:032x}\n{rest}")) else { return Ok(()) };
-                let _ = hive::update(host, &dimension, uuid, |h| {
-                    h.reproduces = view.breed;
-                    h.food = view.food.clone();
-                    h.nursery = view.nursery.clone();
-                    h.misc = view.misc.clone();
-                    h.entrances = view.entrances.clone();
-                    h.bottoms = view.bottoms.clone();
-                });
+                if write_view(&view) != rest || write_view(&edit.shown) == rest {
+                    return Ok(());
+                }
+                let _ = hive::update(host, &dimension, uuid, |h| apply_removals(h, &edit.shown, &view));
             }
-            ["add", uuid, kind, x, y, z, f] => {
-                let (Ok(uuid), Some(p)) = (u128::from_str_radix(uuid, 16), nums::<4>(&[x, y, z, f])) else { return Ok(()) };
-                let pos = [p[0], p[1], p[2]];
-                let facing = p[3] as u8;
+            (Mode::AddRoom { pos, facing }, ["add", _, kind, x, y, z, f]) => {
+                if nums::<4>(&[x, y, z, f]) != Some([pos[0], pos[1], pos[2], i32::from(facing)]) || !rest.is_empty() {
+                    return Ok(());
+                }
                 let added = hive::update(host, &dimension, uuid, |h| {
-                    let mut taken: Vec<[i32; 3]> = h.all_rooms();
-                    taken.extend(h.entrances.iter().map(|(p, _)| *p));
-                    taken.extend(h.bottoms.iter().map(|(p, _)| *p));
-                    let dupe = taken.contains(&pos);
+                    let dupe = h.center == pos || h.food.contains(&pos) || h.nursery.contains(&pos) || h.misc.contains(&pos)
+                        || h.entrances.iter().chain(&h.bottoms).any(|(p, _)| *p == pos);
                     match *kind {
                         "food" if !dupe => h.food.push(pos),
                         "nursery" if !dupe => h.nursery.push(pos),
@@ -304,9 +361,6 @@ impl mod_api::ItemPart for StaffPart {
                 }
                 let level = player.entity().level(&*host)?;
                 let dimension = level.dimension_id().to_string();
-                // As written, every use puts an empty colony at (0, 0, 0) in the register.
-                let junk = ((mix(next_seed()) as u128) << 64) | mix(next_seed() ^ 0x55) as u128;
-                hive::add(host, &dimension, hive::Hive::new(junk, [0, 0, 0], 0));
                 // The client opens the colony's screen for a bound staff (`HiveUUID` not 0).
                 let hive = bound(&*host, event.stack);
                 if hive != 0 {
@@ -348,14 +402,6 @@ fn host_ref<'a>(host: &'a mod_api::HostSide<'_>) -> &'a dyn mod_api::Host {
         mod_api::HostSide::Server(h) => &**h,
         mod_api::HostSide::Client(h) => &**h,
     }
-}
-
-static SEED: LazyLock<Mutex<u64>> = LazyLock::new(|| Mutex::new(0x5EED_57AF_F000_0001));
-
-fn next_seed() -> u64 {
-    let mut s = SEED.lock().unwrap_or_else(|p| p.into_inner());
-    *s = mix(*s);
-    *s ^ std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0)
 }
 
 // ---- the screens -------------------------------------------------------------------------------
@@ -609,8 +655,49 @@ pub fn client_tick(host: &mut dyn ClientHost) {
     }
 }
 
+pub fn logged_out(player: u128) {
+    EDITS.lock().unwrap_or_else(|p| p.into_inner()).remove(&player);
+}
+
 pub fn forget_all() {
+    EDITS.lock().unwrap_or_else(|p| p.into_inner()).clear();
+    CLOSE.store(false, Ordering::SeqCst);
     SCREEN.lock().unwrap_or_else(|p| p.into_inner()).take();
     VIEW.lock().unwrap_or_else(|p| p.into_inner()).take();
     PENDING.lock().unwrap_or_else(|p| p.into_inner()).clear();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn staff_requires_trust_or_creative() {
+        assert!(!can_manage(74, false));
+        assert!(can_manage(75, false));
+        assert!(can_manage(0, true));
+    }
+
+    #[test]
+    fn staff_close_preserves_concurrent_changes_and_cannot_add_rooms() {
+        let mut hive = hive::Hive::new(1, [0; 3], 12);
+        let shown = View {
+            uuid: 1, breed: true, food: vec![[1; 3], [2; 3]], entrances: vec![([4; 3], 1)],
+            ..View::default()
+        };
+        // Another player removed room 2, added 3 and disabled breeding.
+        hive.food = vec![[1; 3], [3; 3]];
+        hive.entrances = shown.entrances.clone();
+        hive.reproduces = false;
+        let submitted = View {
+            food: vec![[2; 3]], nursery: vec![[5; 3]], entrances: vec![],
+            ..shown.clone()
+        };
+        let wire = format!("hive {:032x}\n{}", hive.uuid, write_view(&submitted));
+        apply_removals(&mut hive, &shown, &read_view(&wire).unwrap());
+        assert_eq!(hive.food, [[3; 3]]);
+        assert!(hive.entrances.is_empty());
+        assert!(hive.nursery.is_empty());
+        assert!(!hive.reproduces);
+    }
 }

@@ -39,6 +39,21 @@ pub fn keys(player: u128) -> i32 {
     INPUT.lock().unwrap_or_else(|p| p.into_inner()).get(&player).copied().unwrap_or(0)
 }
 
+/// Rider input belongs to a connection, not to a future login with the same UUID.
+pub fn logged_out(player: u128) {
+    INPUT.lock().unwrap_or_else(|p| p.into_inner()).remove(&player);
+}
+
+#[test]
+fn logout_releases_only_that_riders_keys() {
+    player_input(71, input::FORWARD | input::BREATH);
+    player_input(72, input::BITE);
+    logged_out(71);
+    assert_eq!(keys(71), 0);
+    assert_eq!(keys(72), input::BITE);
+    logged_out(72);
+}
+
 /// Forget every rider: a world closed.
 pub fn forget_all() {
     INPUT.lock().unwrap_or_else(|p| p.into_inner()).clear();

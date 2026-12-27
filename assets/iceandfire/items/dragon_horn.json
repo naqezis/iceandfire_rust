@@ -1,6 +1,33 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "iceandfire:item/dragon_horn"
+    "type": "minecraft:select",
+    "property": "iceandfire_rust:dragon_binding",
+    "cases": [
+      {
+        "when": "fire",
+        "model": {
+          "type": "minecraft:model",
+          "model": "iceandfire:item/dragon_horn_fire"
+        }
+      },
+      {
+        "when": "ice",
+        "model": {
+          "type": "minecraft:model",
+          "model": "iceandfire:item/dragon_horn_ice"
+        }
+      },
+      {
+        "when": "lightning",
+        "model": {
+          "type": "minecraft:model",
+          "model": "iceandfire:item/dragon_horn_lightning"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "iceandfire:item/dragon_horn"
+    }
   }
 }

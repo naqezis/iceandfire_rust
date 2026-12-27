@@ -12,9 +12,9 @@ use crate::dragon::egg::{self, COLOURS, HATCH_TICKS};
 use crate::dragon::DragonKind;
 use crate::tabula;
 use mod_api::{
-    BlockEntityPart, BlockEntitySubmitEvent, BlockEntityTickEvent, BlockEntityTickReply, BlockEntityTicksEvent,
+    BlockEntityPart, BlockEntityRef, BlockEntitySubmitEvent, BlockEntityTickEvent, BlockEntityTickReply, BlockEntityTicksEvent,
     BlockEntityUpdateTagEvent, BlockPart, BlockUpdateFlags, ClientHost, Compound, Host, ModelPart, OnDestroyedByPlayerEvent,
-    Registrar, ServerHost, Tag,
+    EntityRef, LevelRef, Registrar, ServerHost, Tag,
 };
 use std::sync::{LazyLock, Mutex};
 
@@ -57,37 +57,59 @@ fn owner_of(c: &Compound) -> u128 {
     }
 }
 
-/// `updateEggCondition` for an ice egg in a water block: the block takes the egg's place, with its
-/// colour and owner. True when it did (the caller removes the egg).
-pub fn freeze(host: &mut dyn ServerHost, dimension: &str, pos: [i32; 3], colour: u8, owner: u128) -> bool {
-    let Some(level) = host.level(dimension) else { return false };
-    let Some(id) = host.block_state_id(BLOCK) else { return false };
-    if level.set_block(host, pos, id, BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS).is_err() {
+/// Replace the egg with a frozen one only once its colour and owner are saved.
+pub fn freeze(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], colour: u8, owner: u128, entity: EntityRef) -> bool {
+    let Some(water) = level.block_state(host, pos) else { return false };
+    let Some(ice) = host.block_state_id(BLOCK) else { return false };
+    let flags = BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS;
+    if !matches!(level.set_block(host, pos, ice, flags), Ok(true)) {
         return false;
     }
-    if let Some(be) = host.block_entity(level, pos) {
-        let _ = be.merge_data(host, data(colour, owner));
+    let placed = host.block_entity(level, pos);
+    if let Some(be) = placed
+        && matches!(be.merge_data(host, data(colour, owner)), Ok(true))
+        && host.block_entity(level, pos) == placed
+        && entity.discard(host)
+    {
+        return true;
     }
-    true
+    if level.block_state(host, pos) == Some(ice) && host.block_entity(level, pos) == placed {
+        let _ = level.set_block(host, pos, water, flags);
+    }
+    false
 }
 
-/// Hatchings due, done at the end of the tick: the block entity's tick can't change its level.
-static HATCHING: LazyLock<Mutex<Vec<(String, [i32; 3], u8, u128)>>> = LazyLock::new(|| Mutex::new(Vec::new()));
+/// Handles include the lifecycle generation. Replacing the ice, even with a second egg at
+/// the same position, invalidates the pending hatch.
+static HATCHING: Mutex<Vec<BlockEntityRef>> = Mutex::new(Vec::new());
 
-/// Each server tick's end: the eggs that came of age hatch.
+fn hatchling(nbt: &Compound) -> Option<(u8, u128)> {
+    let colour = int(nbt, "Color");
+    if !(4..=7).contains(&colour) || int(nbt, "Age") < HATCH_TICKS || int(nbt, "Hatched") != 0 {
+        return None;
+    }
+    Some(((colour - 4) as u8, owner_of(nbt)))
+}
+
+/// The block entity is back in the world now. Read its current data, then replace it in
+/// one write so a refused summon or melt leaves it available to retry next tick.
 pub fn tick_end(host: &mut dyn ServerHost) {
     let due = std::mem::take(&mut *HATCHING.lock().unwrap_or_else(|p| p.into_inner()));
-    for (dimension, pos, colour, owner) in due {
-        let Some(level) = host.level(&dimension) else { continue };
+    for be in due {
+        let (Some(level), Some(pos)) = (be.level(host), be.position(host)) else { continue };
+        let (Some(ice), Some(water)) = (host.block_state_id(BLOCK), host.block_state_id("minecraft:water")) else { continue };
+        if level.block_state(host, pos) != Some(ice) {
+            continue;
+        }
+        let Some((variant, owner)) = be.data(host).as_ref().and_then(hatchling) else { continue };
         let at = [pos[0] as f64 + 0.5, pos[1] as f64 + 1.0, pos[2] as f64 + 0.5];
-        // `EnumDragonEgg` 4 to 7 are the ice colours, the dragon's variants 0 to 3.
-        let variant = colour.saturating_sub(4).min(3);
-        let male = (pos[0].wrapping_mul(31) ^ pos[2].wrapping_mul(17) ^ pos[1]) & 1 == 0;
-        egg::summon_baby(host, &dimension, at, DragonKind::Ice, variant, owner, male);
-        // `level.destroyBlock(pos, false)`: the ice breaks without drops, then water.
-        let _ = level.destroy_block(host, pos, false, None, false);
-        if let Some(water) = host.block_state_id("minecraft:water") {
-            let _ = level.set_block(host, pos, water, BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS);
+        let Some(baby) = egg::summon_baby(host, level.dimension_id(), at, DragonKind::Ice, variant, owner) else { continue };
+        // Summoning can run other mods' join hooks. Never melt a replacement block.
+        if host.block_entity(level, pos) != Some(be)
+            || level.block_state(host, pos) != Some(ice)
+            || !matches!(level.set_block(host, pos, water, BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS), Ok(true))
+        {
+            egg::undo_spawn(host, baby);
         }
     }
 }
@@ -118,8 +140,7 @@ impl BlockPart for EggInIce {
         // `spawnEgg` puts it one block up, and it falls into the place the block leaves. The
         // port's egg has no gravity (`NoAI`), so it is put where it lands.
         let at = [event.pos[0] as f64 + 0.5, event.pos[1] as f64, event.pos[2] as f64 + 0.5];
-        egg::summon_egg(host, &dimension, at, colour, owner);
-        None
+        egg::summon_egg(host, &dimension, at, colour, owner).is_none().then_some(false)
     }
 }
 
@@ -134,22 +155,25 @@ impl BlockEntityPart for EggInIce {
     /// `tickEgg`: a tick older; at `dragonEggTime` with a colour, the hatching.
     fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
         let nbt = &mut event.entity.nbt;
-        let age = int(nbt, "Age") + 1;
-        nbt.insert("Age".into(), Tag::Int(age));
-        let has_colour = nbt.get(&"Color".into()).is_some();
-        if age >= HATCH_TICKS && has_colour && int(nbt, "Hatched") == 0 {
-            nbt.insert("Hatched".into(), Tag::Byte(1));
-            let colour = int(nbt, "Color").clamp(0, 11) as u8;
-            let owner = owner_of(nbt);
-            let dimension = host.dimension().to_string();
-            HATCHING.lock().unwrap_or_else(|p| p.into_inner()).push((dimension, event.pos, colour, owner));
+        let age = int(nbt, "Age");
+        let mut changed = false;
+        if age < HATCH_TICKS {
+            nbt.insert("Age".into(), Tag::Int(age + 1));
+            changed = true;
+        }
+        if hatchling(nbt).is_some()
+            && let Some(level) = host.level(host.dimension())
+            && let Some(be) = host.block_entity_identity(level, event.pos)
+        {
+            HATCHING.lock().unwrap_or_else(|p| p.into_inner()).push(be);
         }
         // The client draws the colour: synced when the block first ticks with one.
-        if has_colour && int(nbt, "Shown") == 0 {
+        if nbt.contains_key(&"Color".into()) && int(nbt, "Shown") == 0 {
             nbt.insert("Shown".into(), Tag::Byte(1));
             host.block_entity_sync(event.pos);
+            changed = true;
         }
-        *event.reply = BlockEntityTickReply::Changed;
+        *event.reply = if changed { BlockEntityTickReply::Changed } else { BlockEntityTickReply::Unchanged };
     }
 
     /// `getUpdateTag`: the colour the client draws.
@@ -180,5 +204,25 @@ impl BlockEntityPart for EggInIce {
         draw.translate([0.5, -0.8, 0.5]);
         let _ = draw.model_part(model, &format!("iceandfire:entity/dragon_egg/egg_{}", COLOURS[colour]), 0xFFFFFF);
         draw.pop();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_mature_unspent_ice_eggs_can_hatch() {
+        let owner = u128::MAX - 35;
+        for colour in 0..12 {
+            let mut nbt = data(colour, owner);
+            nbt.insert("Age".into(), Tag::Int(HATCH_TICKS - 1));
+            assert_eq!(hatchling(&nbt), None);
+            nbt.insert("Age".into(), Tag::Int(HATCH_TICKS));
+            let expected = (4..=7).contains(&colour).then(|| (colour - 4, owner));
+            assert_eq!(hatchling(&nbt), expected);
+            nbt.insert("Hatched".into(), Tag::Byte(1));
+            assert_eq!(hatchling(&nbt), None);
+        }
     }
 }

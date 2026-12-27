@@ -988,7 +988,7 @@ fn tick_with(host: &mut dyn ServerHost, id: u32, brain: &mut Brain) {
             drop = true;
         }
         if let (Some(p), Some(h)) = (player, me.hive)
-            && hive::get(host, &dimension, h).is_some_and(|hv| hv.reputation_of(p.uuid()) >= 25)
+            && hive::reputation(host, &dimension, h, p.uuid()).is_some_and(|r| r >= 25)
         {
             drop = true;
         }
@@ -1142,7 +1142,7 @@ fn targets(host: &mut dyn ServerHost, me: &Me, brain: &mut Brain, can_move: bool
                 continue;
             }
             if let Some(h) = me.hive
-                && hive::get(host, &me.dimension, h).is_some_and(|hv| hv.reputation_of(p.uuid()) >= 25)
+                && hive::reputation(host, &me.dimension, h, p.uuid()).is_some_and(|r| r >= 25)
             {
                 continue;
             }
@@ -1218,7 +1218,7 @@ fn attack(host: &mut dyn ServerHost, me: &Me, brain: &mut Brain, data: &mut Crea
     let te = t.entity();
     if let Some(p) = player_of(host, te)
         && let Some(h) = me.hive
-        && hive::get(host, &me.dimension, h).is_some_and(|hv| hv.reputation_of(p.uuid()) >= 25)
+        && hive::reputation(host, &me.dimension, h, p.uuid()).is_some_and(|r| r >= 25)
     {
         return;
     }
@@ -1985,7 +1985,7 @@ fn hive_blow(host: &mut dyn ServerHost, victim: u32, k: Known, caste: Caste, lev
     let hive = (k.hive != 0).then_some(k.hive);
     let remembers = match (hive, player) {
         (None, _) => true,
-        (Some(h), Some(p)) => hive::get(host, dimension, h).is_some_and(|hv| hv.reputation_of(p.uuid()) < 25),
+        (Some(h), Some(p)) => hive::reputation(host, dimension, h, p.uuid()).is_some_and(|r| r < 25),
         (Some(_), None) => false,
     };
     if remembers {
@@ -2043,8 +2043,8 @@ pub fn interact(host: &mut dyn ServerHost, id: u32, stack: Option<&ItemStack>, h
         && entity
             .level(&*host)
             .map(|l| l.dimension_id().to_string())
-            .and_then(|d| hive::get(host, &d, k.hive))
-            .is_some_and(|h| h.reputation_of(player) >= 50);
+            .and_then(|d| hive::reputation(host, &d, k.hive, player))
+            .is_some_and(|r| r >= 50);
     if hand == Hand::Main && k.stage >= 2 && !sneaking && !targeted && trusts {
         // Its trading screen opens next (`player_container_open`).
         CLICKED.lock().unwrap_or_else(|p| p.into_inner()).insert(player, id);

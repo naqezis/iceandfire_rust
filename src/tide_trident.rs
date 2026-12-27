@@ -292,6 +292,15 @@ pub fn extra_damage(damage_type: &str, direct: i32) -> Option<f32> {
     (damage_type == "minecraft:trident" && is_tide(direct)).then_some(EXTRA_DAMAGE)
 }
 
+/// LivingDamagePost has no player access. Grant confirmed hits at server tick end.
+static HITS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+
+pub fn damaged(direct: i32, causing: i32) {
+    if causing > 0 && is_tide(direct) {
+        HITS.lock().unwrap_or_else(|p| p.into_inner()).push(causing as u32);
+    }
+}
+
 /// Each server tick's end: the hits kept from the game are dealt (8, which comes in as 12), with
 /// the trident's sound; tridents gone are forgotten.
 pub fn tick_end(host: &mut dyn ServerHost) {
@@ -345,6 +354,15 @@ pub fn tick_end(host: &mut dyn ServerHost) {
             carry_through(host, t, m);
         }
     }
+    let hits = std::mem::take(&mut *HITS.lock().unwrap_or_else(|p| p.into_inner()));
+    for id in hits {
+        if let Some(uuid) = host.entity(id).and_then(|e| e.uuid(host))
+            && let Some(player) = host.player(uuid)
+            && let Ok(advancement) = mod_api::Identifier::parse("iceandfire:iceandfire/use_tide_trident")
+        {
+            player.award_advancement(host, &advancement, Some("hit_with_tide_trident"));
+        }
+    }
     let mut thrown = THROWN.lock().unwrap_or_else(|p| p.into_inner());
     if !thrown.is_empty() {
         thrown.retain(|id, _| host.entity(*id).is_some());
@@ -382,6 +400,7 @@ fn carry_through(host: &mut dyn ServerHost, t: EntityRef, m: EntityRef) {
 }
 
 pub fn forget_all() {
+    HITS.lock().unwrap_or_else(|p| p.into_inner()).clear();
     THROWN.lock().unwrap_or_else(|p| p.into_inner()).clear();
     PUSHES.lock().unwrap_or_else(|p| p.into_inner()).clear();
     PENDING.lock().unwrap_or_else(|p| p.into_inner()).clear();

@@ -1,0 +1,31 @@
+{
+  "parent": "iceandfire:iceandfire/dragon_egg",
+  "criteria": {
+    "obtained": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#iceandfire:dragon_armors"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "iceandfire:dragonarmor_iron_body"
+    },
+    "title": {
+      "translate": "advancements.iceandfire.dragonarmor.title"
+    },
+    "description": {
+      "translate": "advancements.iceandfire.dragonarmor.description"
+    }
+  },
+  "requirements": [
+    [
+      "obtained"
+    ]
+  ]
+}

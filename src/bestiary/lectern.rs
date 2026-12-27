@@ -4,11 +4,11 @@
 //!
 //! The pages it offers go to the client as the menu's data: the three kinds (−1 for none), the
 //! manuscripts it holds and whether a bestiary lies in it.
-use super::{missing, pages_of, with_pages, KINDS, PAGE_SOUND};
+use super::{missing, pages_of, saved_pages, with_pages, KINDS, PAGE_SOUND};
 use mod_api::{
     BlockEntityClientTickEvent, BlockEntityClientTicksEvent, BlockEntityPart, BlockEntitySubmitEvent, BlockEntityTickEvent,
     BlockEntityTicksEvent, BlockEntityUpdateTagEvent, BlockPart, Compound, ItemPart, OnBlockPlacedByEvent, ClientHost, Host, HostBlockStates, InteractionResult, ItemKey, MenuButtonEvent,
-    MenuContainer, MenuPart, MenuSlotRulesEvent, ModContainer, ModelPart, Registrar, Screen, ScreenClickEvent,
+    LegacyRandom, MenuContainer, MenuPart, MenuSlotRulesEvent, ModContainer, ModelPart, RandomSource, Registrar, Screen, ScreenClickEvent,
     ScreenDrawEvent, ScreenEvent, ServerHost, SoundSource, Tag, UseItemOnEvent,
 };
 use std::collections::HashMap;
@@ -83,7 +83,7 @@ fn mix(mut z: u64) -> u64 {
 }
 
 /// The slots' look, to tell when they change (`setItem` with a different stack).
-fn signature(host: &dyn Host, items: &[Option<mod_api::ItemStack>]) -> i64 {
+fn signature(items: &[Option<mod_api::ItemStack>]) -> i64 {
     let mut h: u64 = 0x5EED;
     for (i, s) in items.iter().enumerate().take(2) {
         h = mix(h ^ i as u64);
@@ -92,8 +92,8 @@ fn signature(host: &dyn Host, items: &[Option<mod_api::ItemStack>]) -> i64 {
             let mut hasher = std::collections::hash_map::DefaultHasher::new();
             s.item().hash(&mut hasher);
             h = mix(h ^ hasher.finish() ^ (s.count() as u64) << 32);
-            if let Some(pages) = pages_of(host, s) {
-                for p in pages {
+            if i == 0 {
+                for &p in saved_pages(s) {
                     h = mix(h ^ p as u64);
                 }
             }
@@ -102,32 +102,36 @@ fn signature(host: &dyn Host, items: &[Option<mod_api::ItemStack>]) -> i64 {
     h as i64
 }
 
-/// `randomizePages`: no manuscripts, no pages; else the kinds the book lacks, shuffled with the
-/// game time as the seed, the first three.
-fn randomize(host: &dyn Host, items: &[Option<mod_api::ItemStack>], data: &mut [i32], time: i64) {
-    let book = items.first().and_then(|s| s.as_ref());
-    let manuscripts = items.get(1).and_then(|s| s.as_ref());
-    let mut chosen = [-1; 3];
-    if manuscripts.is_some() && is_bestiary(book) {
-        let mut possible = missing(&book.and_then(|b| pages_of(host, b)).unwrap_or_default());
-        let mut rng = mix(time as u64) | 1;
-        for i in (1..possible.len()).rev() {
-            rng = mix(rng);
-            possible.swap(i, (rng % (i as u64 + 1)) as usize);
-        }
-        for (slot, page) in chosen.iter_mut().zip(possible) {
-            *slot = page;
-        }
+/// TileEntityLectern uses Collections.shuffle with a java.util.Random seeded by game time.
+fn offers(known: &[i32], time: i64) -> [i32; 3] {
+    let mut possible = missing(known);
+    let mut rng = LegacyRandom::new(time);
+    for i in (1..possible.len()).rev() {
+        let j = rng.next_int_bound((i + 1) as i32).expect("positive page count");
+        possible.swap(i, j as usize);
     }
-    data[..3].copy_from_slice(&chosen);
+    let mut chosen = [-1; 3];
+    for (slot, page) in chosen.iter_mut().zip(possible) {
+        *slot = page;
+    }
+    chosen
+}
+
+fn randomize(items: &[Option<mod_api::ItemStack>], time: i64) -> [i32; 3] {
+    let book = items.first().and_then(Option::as_ref).filter(|s| is_bestiary(Some(s)));
+    let manuscripts = items.get(1).and_then(Option::as_ref);
+    match book {
+        Some(book) if is_manuscript(manuscripts) => offers(saved_pages(book), time),
+        _ => [-1; 3],
+    }
 }
 
 /// The data the screen reads: the pages, the manuscripts and whether a bestiary lies in it.
-fn counts(items: &[Option<mod_api::ItemStack>], data: &mut [i32]) {
+fn counts(items: &[Option<mod_api::ItemStack>]) -> [i32; 2] {
     let book = items.first().and_then(|s| s.as_ref());
     let manuscripts = items.get(1).and_then(|s| s.as_ref());
-    data[3] = if is_manuscript(manuscripts) { manuscripts.map_or(0, |s| s.count() as i32) } else { 0 };
-    data[4] = is_bestiary(book) as i32;
+    let count = if is_manuscript(manuscripts) { manuscripts.map_or(0, |s| s.count() as i32) } else { 0 };
+    [count, is_bestiary(book) as i32]
 }
 
 struct LecternPart;
@@ -165,15 +169,17 @@ impl BlockEntityPart for LecternPart {
             Some(Tag::Long(v)) => Some(*v),
             _ => None,
         };
-        let now = signature(&*host, &event.entity.items);
+        let now = signature(&event.entity.items);
         if seen != Some(now) {
             event.entity.nbt.insert("Seen".into(), Tag::Long(now));
             let time = host.level(host.dimension()).and_then(|l| l.game_time(&*host)).unwrap_or(0);
-            let items = event.entity.items.clone();
-            randomize(&*host, &items, &mut event.entity.data, time);
+            let chosen = randomize(&event.entity.items, time);
+            event.entity.data[..3].copy_from_slice(&chosen);
         }
-        let items = event.entity.items.clone();
-        counts(&items, &mut event.entity.data);
+        let status = counts(&event.entity.items);
+        if event.entity.data[3..5] != status {
+            event.entity.data[3..5].copy_from_slice(&status);
+        }
     }
 
     /// `getUpdateTag`: the client has the lectern too, for the book on top.
@@ -199,22 +205,25 @@ impl BlockEntityPart for LecternPart {
         let page = entity.data[id as usize];
         let manuscripts = entity.items[1].as_ref().filter(|s| is_manuscript(Some(s))).map_or(0, |s| s.count());
         let Some(book) = entity.items[0].clone().filter(|b| is_bestiary(Some(b))) else { return };
-        if page <= 0 || (!creative && manuscripts < COST) {
+        if !(1..KINDS.len() as i32).contains(&page) || (!creative && manuscripts < COST) {
             return;
         }
-        let mut pages = pages_of(&*host, &book).unwrap_or_default();
-        if !pages.contains(&page) {
-            pages.push(page);
+        let mut pages = pages_of(&book);
+        if pages.contains(&page) {
+            return;
         }
-        entity.items[0] = Some(with_pages(&*host, &book, &pages));
+        pages.push(page);
+        let Some(updated) = with_pages(&book, pages) else { return };
+        entity.items[0] = Some(updated);
         if !creative {
             entity.items[1] = entity.items[1].take().and_then(|s| s.shrink(COST));
         }
         let time = host.level(host.dimension()).and_then(|l| l.game_time(&*host)).unwrap_or(0);
-        let items = entity.items.clone();
-        randomize(&*host, &items, &mut entity.data, time);
-        counts(&items, &mut entity.data);
-        let now = signature(&*host, &items);
+        let chosen = randomize(&entity.items, time);
+        let status = counts(&entity.items);
+        entity.data[..3].copy_from_slice(&chosen);
+        entity.data[3..5].copy_from_slice(&status);
+        let now = signature(&entity.items);
         entity.nbt.insert("Seen".into(), Tag::Long(now));
         if let Some(player) = host.player(event.context.player)
             && let Some(level) = player.entity().level(&*host)
@@ -270,16 +279,18 @@ impl BlockEntityPart for LecternPart {
                 continue;
             }
             let hovered = mouse[0] >= row[0] && mouse[1] >= row[1] && mouse[0] < row[0] + 108.0 && mouse[1] < row[1] + 19.0;
-            let (v, name_color, cost_color) = if hovered { (204.0, 0xFFFF_FF80, 0xFFFF_FF80) } else { (166.0, 0xFF68_5E4A, 0xFF9F_988C) };
+            let (v, ink) = if hovered { (204.0, 0xFF82_310D) } else { (166.0, 0xFF55_4834) };
             let _ = draw.sprite(GUI, [0.0, v, 108.0, 19.0], [row[0], row[1], 108.0, 19.0], None);
             let _ = draw.sprite(GUI, [16.0 * k as f32, 223.0, 16.0, 16.0], [row[0] + 1.0, row[1] + 1.0, 16.0, 16.0], None);
-            // The name at the screen's middle less 10 across and 20 + 19k down from the panel's
-            // top. The original shrinks a name over 80 wide; the API draws no scaled text.
             let name = host.translate(&format!("bestiary.{}", KINDS[page as usize].0)).unwrap_or_default();
-            draw.text(&name, [x + 78.0, y + 20.0 + 19.0 * k as f32], name_color, false);
             let cost = COST.to_string();
-            let cw = draw.text_width(&cost);
-            draw.text(&cost, [row[0] + 20.0 + 84.0 - cw, y + 13.0 + 19.0 * k as f32 + 7.0], cost_color, true);
+            let cost_x = row[0] + 104.0 - draw.text_width(&cost);
+            let name_x = row[0] + 18.0;
+            let width = (cost_x - name_x - 2.0).min(80.0);
+            let scale = (width / draw.text_width(&name).max(1.0)).clamp(0.0, 1.0);
+            let top = row[1] + 6.0;
+            draw.text_scaled(&name, [name_x, top + 4.0 * (1.0 - scale)], ink, false, scale);
+            draw.text(&cost, [cost_x, top], ink, false);
         }
         let title = host.translate("block.iceandfire.lectern").unwrap_or_else(|| "Lectern".to_string());
         draw.text(&title, [x + 12.0, y + 4.0], 0xFF40_4040, false);
@@ -421,5 +432,26 @@ impl MenuPart for LecternMenu {
             1 => event.may_place = event.may_place && is_manuscript(Some(event.stack)),
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lectern_matches_java_collections_shuffle() {
+        // Computed with Java 25 Collections.shuffle(List, new Random(gameTime)).
+        assert_eq!(offers(&[0], 0), [22, 10, 13]);
+        assert_eq!(offers(&[0, 1, 7, 18], 6000), [17, 9, 20]);
+        assert_eq!(offers(&[], 0xABCDEF123), [15, 12, 22]);
+    }
+
+    #[test]
+    fn never_sells_the_intro_or_a_page_already_in_the_book() {
+        let mut known: Vec<i32> = (1..KINDS.len() as i32).collect();
+        assert_eq!(offers(&known, 12), [-1; 3]);
+        known.retain(|p| *p != 7);
+        assert_eq!(offers(&known, 1200), [7, -1, -1]);
     }
 }
